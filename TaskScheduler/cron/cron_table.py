@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2026-11-22
  File: taskscheduler/ui/widgets/cron_table.py
  Version: 1.0.0
  Description: Description of this module
@@ -17,7 +17,7 @@ from PythonTools.gui import QtLoggerMixin
 
 from TaskScheduler import PROJECTNAME
 
-from ...helpers import table
+from ..helpers import table
 
 
 class CronTableWidget(QTableWidget, QtLoggerMixin):
@@ -46,3 +46,10 @@ class CronTableWidget(QTableWidget, QtLoggerMixin):
             self.setItem(i, 2, QTableWidgetItem(status))
 
             self.setItem(i, 3, QTableWidgetItem(t.comment))
+    def selected_row(self) -> int:
+        indexes = self.selectionModel().selectedRows()
+
+        if not indexes:
+            return -1
+
+        return indexes[0].row()

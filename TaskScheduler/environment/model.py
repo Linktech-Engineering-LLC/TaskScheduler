@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-30
- Modified: 2026-11-18
+ Modified: 2026-11-22
  File: taskscheduler/environment/model.py
  Version: 1.0.0
  Description: Description of this module
@@ -45,3 +45,11 @@ class DiagnosticEntry:
     value: str
     status: Status
     comment: str | None = None
+
+@dataclass
+class EnvironmentVariable:
+    name: str
+    value: str
+
+    comment: str = ""
+    enabled: bool = True

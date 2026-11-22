@@ -6,13 +6,14 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-30
- Modified: 2026-11-18
+ Modified: 2026-11-22
  File: taskscheduler/environment/tablemodel.py
  Version: 1.0.0
  Description: Description of this module
 """
 
 from __future__ import annotations
+
 from typing import ClassVar
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt

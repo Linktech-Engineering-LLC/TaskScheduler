@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-11-18
+ Modified: 2026-11-22
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -32,14 +32,19 @@ from PythonTools.sessions import LocalSession
 
 from TaskScheduler import PROJECTNAME, VERSION
 
-from .cron import CronJobEditor
-from .environment import EnvironmentController, EnvironmentMode, EnvironmentTableModel
+from .cron import CronEntry, CronJobEditor, CronView
+from .environment import (
+    EnvironmentController,
+    EnvironmentMode,
+    EnvironmentTableModel,
+    EnvironmentVariable,
+    EnvironmentVariableEditor,
+)
 from .helpers import distro
 from .logic import CronManager, EnvManager, HostManager, SystemdManager, UserManager
 from .services import UserDiscoveryService
 from .systemd.gui.systemd_tasks_window import SystemdTasksWindow
 from .ui.widgets import (
-    CronTableWidget,
     DashboardWidget,
     EnvironmentWidget,  # ⭐ You will need this widget
     SidebarWidget,
@@ -58,7 +63,8 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.logctx = logctx
 
         # --- State ---
-        self.cron_rows = []
+        self.cron_rows: list[CronEntry] = []
+        self.environment_rows: list[EnvironmentVariable] = []
         self.active_editor = None
         self.active_view = "dashboard"
         self.remote_mode = False
@@ -180,10 +186,11 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.stack.addWidget(self.systemd_placeholder)
 
         # Cron Table
-        self.cron_table = CronTableWidget(
-            config=self.features.get("cron", {}), logctx=self.logctx
+        self.cron_view = CronView(
+            config=self.config,
+            logctx=self.logctx,
         )
-        self.stack.addWidget(self.cron_table)
+        self.stack.addWidget(self.cron_view)
 
         # Environment View ⭐
         self.env_view = EnvironmentWidget(self.env_model, logctx=self.logctx)
@@ -264,16 +271,25 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.act_docs.triggered.connect(self.open_docs_page)
 
         # Sidebar
-        self.sidebar.newRequested.connect(self.on_new_requested)
-        self.sidebar.editRequested.connect(self.on_edit_requested)
-        self.sidebar.deleteRequested.connect(self.on_delete_requested)
         self.sidebar.saveRequested.connect(self.on_save_requested)
         self.sidebar.cancelRequested.connect(self.on_cancel_requested)
         self.sidebar.userChanged.connect(self.on_user_changed)
 
         # Cron table
-        self.cron_table.itemDoubleClicked.connect(self.on_cron_row_double_clicked)
-        self.cron_table.itemSelectionChanged.connect(self._update_sidebar_editability)
+        self.cron_view.cron_table.itemDoubleClicked.connect(self.on_cron_row_double_clicked)
+        self.cron_view.cron_table.itemSelectionChanged.connect(self._update_sidebar_editability)
+        self.cron_view.btn_add_env.clicked.connect(
+            self.add_environment_variable
+        )
+        self.cron_view.btn_edit_env.clicked.connect(
+            self.edit_environment_variable
+        )
+        self.cron_view.btn_delete_env.clicked.connect(
+            self.delete_environment_variable
+        )
+        self.cron_view.btn_toggle_env.clicked.connect(
+            self.toggle_environment_variable
+        )
 
     # ============================================================
     # View Switching
@@ -306,18 +322,23 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         scope = self.active_scope
 
         if scope == "user":
-            self.cron_rows = self.cron_manager.load_user_cron(
-                user=self.active_user,
-                session=LocalSession(logger=self.logger),
-                needs_sudo=(self.active_user != getpass.getuser()),
+            self.cron_rows, self.environment_rows = (
+                self.cron_manager.load_user_cron(
+                    user=self.active_user,
+                    session=LocalSession(logger=self.logger),
+                    needs_sudo=(self.active_user != getpass.getuser()),
+                )
             )
         else:
             self.cron_rows = self.cron_manager.load_system_cron()
 
         self.cron_dirty = False
 
-        self.cron_table.populate(self.cron_rows)
-        self.clear_cron_selection()
+        self.cron_view.populate(
+            tasks=self.cron_rows,
+            variables=self.environment_rows,
+        )
+        self.cron_view_selection()
         self.stack.setCurrentIndex(self.VIEW_CRON)
         self.active_editor = "cron"
 
@@ -328,8 +349,12 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         user = self.active_user
         needs_sudo = self.sidebar.user_selector.currentText() != getpass.getuser()
 
-        self.cron_rows = self.cron_manager.load_user_cron(
-            user=user, session=LocalSession(logger=self.logger), needs_sudo=needs_sudo
+        self.cron_rows, self.environment_rows = (
+            self.cron_manager.load_user_cron(
+                user=user,
+                session=LocalSession(logger=self.logger),
+                needs_sudo=needs_sudo,
+            )
         )
         self.dashboard.set_cron_tasks(self.cron_rows)
 
@@ -345,7 +370,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     # ============================================================
     def on_cron_row_double_clicked(self, item):
         row = item.row()
-        self.cron_table.selectRow(row)
+        self.cron_view.cron_table.selectRow(row)
         self.edit_cron_job()
 
     def on_new_requested(self):
@@ -401,11 +426,11 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             entry = dlg.get_cron_entry()
             self.cron_rows.append(entry)
             self.cron_dirty = True
-            self.cron_table.populate(self.cron_rows)
-        self.clear_cron_selection()
+            self.cron_view.cron_table.populate(self.cron_rows)
+        self.self.cron_view_selection()
 
     def edit_cron_job(self):
-        row = self.cron_table.currentRow()
+        row = self.cron_view.cron_table.currentRow()
         if row < 0:
             return
         entry = self.cron_rows[row]
@@ -414,11 +439,11 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         if dlg.exec():
             self.cron_rows[row] = dlg.get_cron_entry()
             self.cron_dirty = True
-            self.cron_table.populate(self.cron_rows)
-        self.clear_cron_selection()
+            self.cron_view.cron_table.populate(self.cron_rows)
+        self.self.cron_view_selection()
 
     def delete_cron_job(self):
-        row = self.cron_table.currentRow()
+        row = self.cron_view.cron_table.currentRow()
         if row < 0:
             return
         entry = self.cron_rows[row]
@@ -437,8 +462,8 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             return
         del self.cron_rows[row]
         self.cron_dirty = True
-        self.cron_table.populate(self.cron_rows)
-        self.clear_cron_selection()
+        self.cron_view.cron_table.populate(self.cron_rows)
+        self.self.cron_view_selection()
 
     def write_crontab(self):
         """
@@ -557,9 +582,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 self.sidebar.set_actions_visible(editable)
                 if editable:
 
-                    row_selected = self.cron_table.selectionModel().hasSelection()
-                    self.sidebar.set_new_enabled(True)
-                    self.sidebar.set_actions_enabled(row_selected)
+                    row_selected = self.cron_view.cron_table.selectionModel().hasSelection()
                     move_visible = self.features.get("systemd", {}).get(
                         "enabled", False
                     ) and self.distro.get("supports_systemd", True)
@@ -582,12 +605,10 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
             case "env":
                 editable = self.features.get("env_manager", {}).get("editable", True)
-                self.sidebar.set_actions_enabled(editable)
                 self.sidebar.set_move_enabled(False)
                 self.sidebar.set_move_visible(False)
 
             case _:
-                self.sidebar.set_actions_enabled(False)
                 self.sidebar.set_move_enabled(False)
 
     def _create_sidebar(self):
@@ -634,7 +655,96 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         # process any pending moves
         self.load_cron()
 
-    def clear_cron_selection(self):
-        self.cron_table.clearSelection()
-        self.cron_table.clearFocus()
+    def cron_view_selection(self):
+        #
+        # Task selection
+        #
+        self.cron_view.cron_table.clearSelection()
+        self.cron_view.cron_table.clearFocus()
+
+        #
+        # Environment selection
+        #
+        self.cron_view.environment_table.clearSelection()
+        self.cron_view.environment_table.clearFocus()
+
+        #
+        # Button state
+        #
+        self.cron_view.update_environment_buttons()
+        self.cron_view.update_task_buttons()
+
         self._update_sidebar_editability()
+    
+    def add_environment_variable(self):
+        dlg = EnvironmentVariableEditor(
+            existing_variables=self.environment_rows,
+            parent=self,
+        )
+
+        if dlg.exec():
+            self.environment_rows.append(
+                dlg.get_variable()
+            )
+
+            self.environment_table.populate(
+                self.environment_rows
+            )
+
+            self.cron_dirty = True
+    def edit_environment_variable(self):
+        variable = self.environment_table.selected_variable(
+            self.environment_rows
+        )
+
+        if variable is None:
+            return
+
+        dlg = EnvironmentVariableEditor(
+            existing_variables=self.environment_rows,
+            parent=self,
+        )
+
+        dlg.set_variable(variable)
+
+        if dlg.exec():
+            row = self.environment_table.selected_row()
+
+            self.environment_rows[row] = (
+                dlg.get_variable()
+            )
+
+            self.environment_table.populate(
+                self.environment_rows
+            )
+
+            self.cron_dirty = True        
+    def delete_environment_variable(self):
+        row = self.environment_table.selected_row()
+
+        if row < 0:
+            return
+
+        del self.environment_rows[row]
+
+        self.environment_table.populate(
+            self.environment_rows
+        )
+
+        self.cron_dirty = True
+    def toggle_environment_variable(self):
+        variable = self.environment_table.selected_variable(
+            self.environment_rows
+        )
+
+        if variable is None:
+            return
+
+        variable.enabled = not variable.enabled
+
+        self.environment_table.populate(
+            self.environment_rows
+        )
+
+        self.cron_dirty = True
+    

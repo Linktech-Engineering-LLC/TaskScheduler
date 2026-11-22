@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2026-11-22
  File: taskscheduler/ui/widgets/sidebar.py
  Version: 1.0.0
  Description: Description of this module
@@ -166,12 +166,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         controls_layout = QVBoxLayout(self.controls_frame)
         controls_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.btn_new = QPushButton("New")
-        self.btn_new.setEnabled(True)
-        self.btn_edit = QPushButton("Edit")
-        self.btn_edit.setEnabled(False)
-        self.btn_delete = QPushButton("Delete")
-        self.btn_delete.setEnabled(False)
         self.btn_move = QPushButton("Move")
         self.btn_move.setEnabled(False)
         self.btn_save = QPushButton("Save")
@@ -179,9 +173,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         self.btn_cancel = QPushButton("Cancel")
         self.btn_cancel.setEnabled(False)
 
-        controls_layout.addWidget(self.btn_new)
-        controls_layout.addWidget(self.btn_edit)
-        controls_layout.addWidget(self.btn_delete)
         controls_layout.addWidget(self.btn_move)
         controls_layout.addWidget(self.btn_save)
         controls_layout.addWidget(self.btn_cancel)
@@ -219,9 +210,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         self.password_toggle.toggled.connect(self.passwordModeChanged.emit)
 
         # Control Buttons
-        self.btn_new.clicked.connect(self.newRequested.emit)
-        self.btn_edit.clicked.connect(self.editRequested.emit)
-        self.btn_delete.clicked.connect(self.deleteRequested.emit)
         self.btn_move.clicked.connect(self.moveRequested.emit)
         self.btn_save.clicked.connect(self.saveRequested.emit)
         self.btn_cancel.clicked.connect(self.cancelRequested.emit)
@@ -263,10 +251,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
     def set_actions_visible(self, visible: bool):
         self.controls_frame.setVisible(visible)
 
-    def set_actions_enabled(self, enabled: bool):
-        self.btn_edit.setEnabled(enabled)
-        self.btn_delete.setEnabled(enabled)
-
     def set_move_enabled(self, enabled: bool):
         self.btn_move.setEnabled(enabled)
 
@@ -275,9 +259,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
 
     def set_move_label(self, text: str):
         self.btn_move.setText(text)
-
-    def set_new_enabled(self, enabled: bool):
-        self.btn_new.setEnabled(enabled)
 
     def set_dirty_actions(self, enabled: bool):
         self.btn_save.setEnabled(enabled)
@@ -293,13 +274,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         self.rb_remote.setToolTip("Connect to a remote machine")
         self.user_selector.setToolTip("Select the user whose tasks will be managed")
         self.host_selector.setToolTip("Select the remote host")
-        self.btn_new.setToolTip("Create a new scheduled task")
-
-        self.btn_edit.setToolTip("Modify the selected scheduled task")
-
-        self.btn_delete.setToolTip("Delete the selected scheduled task")
-
         self.btn_move.setToolTip("Mark the selected scheduled task to be moved")
-
         self.btn_save.setToolTip("Commit the desired changes and refresh view")
         self.btn_cancel.setToolTip("Cancel all changes and refresh view")
