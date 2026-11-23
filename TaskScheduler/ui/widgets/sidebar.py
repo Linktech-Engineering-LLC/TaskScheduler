@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-22
+ Modified: 2026-11-23
  File: taskscheduler/ui/widgets/sidebar.py
  Version: 1.0.0
  Description: Description of this module
@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QRadioButton,
     QVBoxLayout,
     QWidget,
@@ -39,12 +38,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
     remoteModeChanged = Signal(bool)
     hostChanged = Signal(str)
     passwordModeChanged = Signal(bool)
-    newRequested = Signal()
-    editRequested = Signal()
-    deleteRequested = Signal()
-    moveRequested = Signal()
-    saveRequested = Signal()
-    cancelRequested = Signal()
 
     def __init__(
         self,
@@ -162,22 +155,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         # =========================================================
         # Task Controls Frame
         # =========================================================
-        self.controls_frame = QFrame()
-        controls_layout = QVBoxLayout(self.controls_frame)
-        controls_layout.setContentsMargins(0, 0, 0, 0)
-
-        self.btn_move = QPushButton("Move")
-        self.btn_move.setEnabled(False)
-        self.btn_save = QPushButton("Save")
-        self.btn_save.setEnabled(False)
-        self.btn_cancel = QPushButton("Cancel")
-        self.btn_cancel.setEnabled(False)
-
-        controls_layout.addWidget(self.btn_move)
-        controls_layout.addWidget(self.btn_save)
-        controls_layout.addWidget(self.btn_cancel)
-
-        layout.addWidget(self.controls_frame)
 
         layout.addStretch()
         self._set_tooltips()
@@ -208,11 +185,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
 
         # Password toggle
         self.password_toggle.toggled.connect(self.passwordModeChanged.emit)
-
-        # Control Buttons
-        self.btn_move.clicked.connect(self.moveRequested.emit)
-        self.btn_save.clicked.connect(self.saveRequested.emit)
-        self.btn_cancel.clicked.connect(self.cancelRequested.emit)
 
     # ------------------------------------------------------------
     # Visibility Logic
@@ -247,23 +219,6 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         self.remoteModeChanged.emit(remote)
         self.update_visibility()
 
-    # In Sidebar class
-    def set_actions_visible(self, visible: bool):
-        self.controls_frame.setVisible(visible)
-
-    def set_move_enabled(self, enabled: bool):
-        self.btn_move.setEnabled(enabled)
-
-    def set_move_visible(self, visible: bool):
-        self.btn_move.setVisible(visible)
-
-    def set_move_label(self, text: str):
-        self.btn_move.setText(text)
-
-    def set_dirty_actions(self, enabled: bool):
-        self.btn_save.setEnabled(enabled)
-        self.btn_cancel.setEnabled(enabled)
-
     def _set_tooltips(self):
 
         self.scope_user.setToolTip("Manage tasks for a specific user")
@@ -274,6 +229,3 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         self.rb_remote.setToolTip("Connect to a remote machine")
         self.user_selector.setToolTip("Select the user whose tasks will be managed")
         self.host_selector.setToolTip("Select the remote host")
-        self.btn_move.setToolTip("Mark the selected scheduled task to be moved")
-        self.btn_save.setToolTip("Commit the desired changes and refresh view")
-        self.btn_cancel.setToolTip("Cancel all changes and refresh view")
