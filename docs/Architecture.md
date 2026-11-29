@@ -1,293 +1,266 @@
 # TaskScheduler — Architectural Overview
-Deterministic, operator‑grade scheduling and environment management utilities for Linux (systemd + cron).
 
 **Suite:** Linktech Engineering Tools Suite  
 **Maintainer:** Leon McClatchey, Linktech Engineering LLC  
 **License:** MIT (source) · Proprietary (binaries, if distributed)  
 **Requires:** Python 3.12+  
-**Status:** Active Development (Phase 2)  
+**Status:** Active Development (Phase 2)
+
+---
 
 ## Table of Contents
-1. [Purpose](#1-purpose)
-2. [High‑Level Architecture](#2-highlevel-architecture)
-3. [UI Layer](#3-ui-layer)
-4. [Manager Layer](#4-manager-layer)
-5. [Orchestrator Layer](#5-orchestrator-layer)
-6. [Data Flow](#6-data-flow)
-7. [Comment Model](#7-comment-model)
-8. [Future Expansion](#8-future-expansion)
-9. [Architectural Guarantees](#9-architectural-guarantees)
+
+1. [Overview](#1-overview)
+2. [Purpose](#2-purpose)
+3. [High-Level Architecture](#3-high-level-architecture)
+4. [UI Layer](#4-ui-layer)
+5. [Manager Layer](#5-manager-layer)
+6. [Orchestrator Layer](#6-orchestrator-layer)
+7. [Data Flow](#7-data-flow)
+8. [Comment Model](#8-comment-model)
+9. [Future Expansion](#9-future-expansion)
+10. [Architectural Guarantees](#10-architectural-guarantees)
+11. [Documentation](#11-documentation)
 
 ---
 
-## 1. Purpose
-This document defines the architectural structure of **TaskScheduler**, including its UI footprint, subsystem boundaries, data‑flow model, and orchestration patterns.
-It serves as the authoritative reference for contributors, maintainers, and future development phases.
+## 1. Overview
 
-TaskScheduler’s architecture is built around:
-* deterministic behavior
-* strict separation of concerns
-* predictable UI/UX
-* operator‑grade reliability
-* extensibility for future systems (SSH, remote hosts, etc.)
+Deterministic, operator-grade scheduling and environment management utilities for Linux (systemd + cron).
+
+TaskScheduler provides a unified platform for managing scheduled operations while preserving transparency, repeatability, and operator control. The architecture is designed to support both modern systemd-based environments and legacy cron-based deployments through a consistent management model.
 
 ---
 
-## 2. High‑Level Architecture
-TaskScheduler is composed of three primary layers:
-1. UI Layer
-2. Manager Layer
-3. Orchestrator Layer
+## 2. Purpose
 
-Each layer has strict responsibilities and must not leak logic into adjacent layers.
+TaskScheduler provides a deterministic framework for creating, managing, validating, deploying, and maintaining scheduled workloads on Linux systems.
 
-```Code
-+---------------------------+
-|        MainWindow         |  ← Orchestrator
-+---------------------------+
-| Sidebar | Menus | Views |  ← UI Layer
-+---------------------------+
-| CronManager | SystemdManager | EnvManager |  ← Manager Layer
-+---------------------------+
-| Systemd | Cron | Environment |  ← External Systems
-+---------------------------+
+Primary objectives include:
+
+* Consistent management of systemd timers and cron jobs.
+* Repeatable deployment workflows.
+* Environment-aware scheduling policies.
+* Safe validation prior to deployment.
+* Explicit configuration management.
+* Clear visibility into task state and execution history.
+
+TaskScheduler is intended for operators and administrators requiring a predictable scheduling platform without sacrificing transparency, flexibility, or maintainability.
+
+---
+
+## 3. High-Level Architecture
+
+The architecture follows a layered model that separates presentation, business logic, and scheduler execution responsibilities.
+
+```text
+┌─────────────────────────┐
+│        UI Layer         │
+│ CLI / TUI / Future GUI  │
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│      Manager Layer      │
+│ Validation & Policies   │
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│    Orchestrator Layer   │
+│ systemd / cron Engines  │
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│ Linux Operating System  │
+└─────────────────────────┘
 ```
 
----
-
-## 3. UI Layer
-The UI layer contains all Qt/PySide6 components.
-It must not contain business logic, parsing logic, or system calls.
-
-### 3.1 MainWindow
-MainWindow is the **orchestrator**, not a logic container.
-
-Responsibilities:
-* Build UI structure
-* Wire signals
-* Maintain active system selection
-* Launch editor windows
-* Refresh dashboard
-* Coordinate managers
-* Enforce deterministic refresh cycles
-
-Must not:
-* parse cron/systemd/env data
-* read/write files
-* call systemctl or crontab
-* contain business logic
-
-### 3.2 Menu System (Tasks / View / File / Help)
-TaskScheduler uses a **menu‑driven navigation model**, replacing the old sidebar navigation.
-
-#### Tasks Menu
-* Systemd Tasks
-* Cron Jobs
-* Environment Variables
-
-#### View Menu
-* Dashboard
-* Logs
-
-#### File Menu
-* Settings
-* Reload All
-* Exit
-
-#### Help Menu
-* About
-* Documentation
-
-Menus are the **primary navigation mechanism**.
-
-### 3.3 Sidebar (Context Selector)
-The sidebar is no longer a navigation panel.
-It is a **context selector**, controlling:
-* Scope (User / System)
-* User selection (User scope only)
-* Password entry
-    * required for system scope
-    * required for user mismatch
-* Remote mode (Local / Remote)
-* Host selection (Remote only)
-
-The sidebar uses **frame‑based visibility**, ensuring deterministic layout:
-* User frame
-* Password frame
-* Host frame
-
-Sidebar must not:
-* perform system operations
-* modify data
-* contain parsing logic
-
-### 3.4 Dashboard
-Dashboard is a **summary view** only.
-
-Responsibilities:
-* Display cron entries
-* Display systemd timers
-* Display environment variables
-* Support double‑click → open editor
-* Support column resizing and scrolling
-
-Must not:
-* modify data
-* perform system operations
-* contain parsing logic
-
-### 3.5 Logs View
-The Logs view provides:
-* structured log display
-* future filtering/search
-* future export capabilities
-* integration with systemd journal
-
-Must not:
-* modify logs
-* perform system operations
-* contain parsing logic
-
-### 3.6 Editor Windows
-Each system has its own editor window:
-* CronEditWindow
-* SystemdEditWindow
-* EnvEditWindow
-
-Responsibilities:
-* Display full editable fields
-* Save changes via managers
-* Delete entries via managers
-* Migrate entries between systems
-* Refresh dashboard after operations
-
-Must not:
-* parse cron/systemd/env data
-* perform system calls directly
+Each layer is responsible for a distinct set of activities and communicates through clearly defined interfaces. This separation simplifies maintenance, testing, and future expansion.
 
 ---
 
-## 4. Manager Layer
-Managers contain all business logic, parsing, and system interactions.
+## 4. UI Layer
 
-### 4.1 CronManager
-Responsibilities:
-* Load cron entries
-* Parse inline and preceding comments
-* Write updated crontabs
-* Delete entries
-* Convert cron → systemd (migration)
+The UI Layer provides all operator-facing functionality.
 
-### 4.2 SystemdManager
-Responsibilities:
-* Enumerate timers (user + system)
-* Parse unit files
-* Extract next/last run times
-* Extract comments:
-    * preceding comment lines
-    * inline comments
-    * Description= fallback
-* Write updated unit files
-* Convert systemd → cron (migration)
+Responsibilities include:
 
-### 4.3 EnvManager
-Responsibilities:
-* Extract environment variables
-* Determine source (cron/systemd)
-* Write updated environment definitions
-* Migrate env → cron/systemd
+* Task creation.
+* Task modification.
+* Schedule definition.
+* Environment configuration.
+* Deployment requests.
+* Status inspection.
+* Audit review.
+
+The UI Layer contains no scheduler-specific implementation logic. Its responsibility is limited to gathering, validating, presenting, and organizing information for the operator.
+
+Potential interfaces include:
+
+* Command Line Interface (CLI).
+* Terminal User Interface (TUI).
+* Graphical User Interface (GUI).
+* Web-based administration console.
 
 ---
 
-## 5. Orchestrator Layer
-MainWindow orchestrates all interactions between UI and managers.
+## 5. Manager Layer
 
-Responsibilities:
-* Maintain `active_system`
-* Launch editor windows
-* Refresh dashboard
-* Coordinate save/delete/move operations
-* Route operations to correct manager
+The Manager Layer contains the business rules governing scheduler operation.
 
-Must not:
-* contain parsing logic
-* perform system calls
-* modify files directly
+Responsibilities include:
+
+* Input validation.
+* Policy enforcement.
+* Configuration management.
+* Conflict detection.
+* Environment resolution.
+* Template expansion.
+* Dependency validation.
+
+The Manager Layer serves as the authoritative source of truth for task definitions throughout the system lifecycle.
+
+No scheduler artifacts are generated until all validation and policy requirements have been successfully satisfied.
+
+Key architectural principle:
+
+> Configuration is validated before deployment and never corrected implicitly.
 
 ---
 
-## 6. Data Flow
-### 6.1 Loading Data
-```Code
-MainWindow.refresh_dashboard()
-    → CronManager.load()
-    → SystemdManager.load()
-    → EnvManager.load()
-    → Dashboard.update_tables()
+## 6. Orchestrator Layer
+
+The Orchestrator Layer converts validated task definitions into scheduler-specific implementations.
+
+Supported execution targets include:
+
+* systemd services.
+* systemd timers.
+* cron jobs.
+
+Responsibilities include:
+
+* Unit file generation.
+* Cron entry generation.
+* Scheduler deployment.
+* Service activation and enablement.
+* Runtime synchronization.
+* Target-state enforcement.
+
+The Orchestrator Layer remains intentionally lightweight and derives all actions from validated models generated by the Manager Layer.
+
+---
+
+## 7. Data Flow
+
+Task processing follows a deterministic lifecycle.
+
+```text
+Operator
+    │
+    ▼
+UI Layer
+    │
+    ▼
+Manager Layer
+    │
+    ▼
+Validation & Policy Checks
+    │
+    ▼
+Configuration Model
+    │
+    ▼
+Orchestrator Layer
+    │
+    ▼
+Scheduler Backend
+    │
+    ▼
+Runtime Status & Audit Data
 ```
 
-### 6.2 Editing Data
-```Code
-Dashboard.double_click(row)
-    → MainWindow.open_editor(active_system)
-        → EditorWindow.load(entry)
-```
+Typical workflow:
 
-### 6.3 Saving Data
-```Code
-EditorWindow.save()
-    → Manager.save(entry)
-    → MainWindow.refresh_dashboard()
-```
-
-### 6.4 Migration
-```Code
-EditorWindow.move_to(target_system)
-    → SourceManager.delete(entry)
-    → TargetManager.save(converted_entry)
-    → MainWindow.refresh_dashboard()
-```
+1. Operator submits a task definition.
+2. The UI Layer captures and validates basic input.
+3. The Manager Layer performs policy validation.
+4. A normalizeds workflow guarantees repeatability, traceability, and predictable behavior.
 
 ---
 
-## 7. Comment Model
-TaskScheduler supports comments for both cron and systemd.
+## 8. Comment Model
 
-### 7.1 Cron Comments
-Supported:
-* preceding comment lines
-* inline comments
-* multi‑line comment accumulation
+TaskScheduler incorporates a structured comment model to improve maintainability, traceability, and operational clarity.
 
-### 7.2 Systemd Comments
-Supported:
-* preceding comment lines
-* inline comments
-* Description= fallback
+Supported comment categories include:
 
-Comments are displayed in:
-* Dashboard
-* Editor windows
+* Informational.
+* Validation.
+* Warning.
+* Audit.
+* Operator Notes.
 
----
+Comments may be associated with:
 
-## 8. Future Expansion
-Planned architectural extensions:
-* SSH remote host support
-* Multi‑host dashboard
-* User‑scope switching
-* Privilege elevation (sudo/pkexec)
-* Search/filter subsystem
-* Exportable reports (JSON/YAML)
-* Plugin architecture for additional schedulers
+* Tasks.
+* Schedules.
+* Environments.
+* Deployment actions.
+* Validation results.
+
+The comment model is designed to support both human-readable documentation and machine-assisted analysis.
 
 ---
 
-## 9. Architectural Guarantees
-TaskScheduler guarantees:
-* deterministic behavior
-* reproducible parsing
-* strict separation of concerns
-* predictable UI footprint
-* operator‑grade reliability
-* extensibility without architectural drift
+## 9. Future Expansion
+
+Planned enhancements include:
+
+* Multi-host deployment support.
+* Distributed scheduling.
+* Execution history databases.
+* Notification framework.
+* REST API integration.
+* Policy packs and compliance rules.
+* Dependency graphs.
+* Fleet-wide administration.
+* Role-based access controls.
+* High-availability deployment models.
+
+Future enhancements will be introduced without compromising determinism, transparency, or operator control.
+
+---
+
+## 10. Architectural Guarantees
+
+TaskScheduler is designed around the following guarantees:
+
+* Deterministic task generation.
+* Repeatable deployments.
+* Validation before deployment.
+* Explicit configuration.
+* Full operator visibility.
+* Scheduler backend abstraction.
+* Separation of concerns.
+* Audit-friendly operation.
+* Extensible architecture.
+
+These guarantees ensure TaskScheduler remains suitable for enterprise, laboratory, infrastructure, and operational environments where predictability and traceability are mandatory requirements.
+
+---
+
+## 11. Documentation
+
+### 11.1 Navigation
+
+* Full Index found in root [README.md](../README.md)
+
+### 11.2 Related Documents
+
+* [DataFlow.md](DataFlow.md)
+* [Components.md](Components.md)
+* [ConfigurationModel.md](ConfigurationModel.md)
+* [Deployment.md](Deployment.md)
+* [Operations.md](Operations.md)
+
+---

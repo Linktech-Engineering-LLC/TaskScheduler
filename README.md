@@ -326,44 +326,63 @@ A structured documentation index helps operators, contributors, and maintainers 
 * [Phase4.md](docs/roadmap/Phase4.md) — Diagnostics, search, filtering, SSH
 * [Phase5.md](docs/roadmap/Phase5.md) — Polish, dark mode, packaging, v1.0 release
 
-### [Architecture](docs/Architecture.md)
-High‑level architectural overview of TaskScheduler, including:
-* Application Structure
-    * MainWindow
-    * SidebarWidget
-    * View stack (Dashboard, Systemd, Cron, Env, Logs)
-    * Menu system (File, Tasks, View, Help)
-* UI Architecture
-    * Frame‑based sidebar design
-    * Deterministic visibility rules
-    * Password logic (system scope + user mismatch)
-    * Remote mode and host selection
-    * Icon system and design invariants
-* Core Architecture
-    * Systemd manager
-    * Cron manager
-    * Environment manager
-    * Orchestrator pattern
-    * Deterministic refresh cycle
-    * Comment extraction rules
-* Security Model
-    * Privilege boundaries
-    * Password requirements
-    * Remote host behavior
-    * Planned sudo/pkexec integration
-* Data Flow
-    * How views request data
-    * How managers return structured results
-    * How refresh cycles propagate through the UI
-    * How editor windows commit changes
-* Future Architectural Extensions
-    * SSH remote orchestration
-    * Log viewer pipeline
-    * Diagnostics subsystem
-    * Export/reporting pipeline
-    * Packaging architecture
+### Architecture
+
+The TaskScheduler architecture documentation is organized into a series of focused documents that describe system design, data flow, component relationships, configuration structures, deployment mechanisms, and operational procedures.
+
+* [Architecture.md](docs/Architecture.md)
+  * High-level system architecture
+  * UI architecture
+  * Core architecture
+  * Security architecture
+  * Architectural guarantees
+
+* [DataFlow.md](docs/DataFlow.md)
+  * Task creation workflow
+  * Validation workflow
+  * Deployment workflow
+  * Runtime workflow
+  * Audit workflow
+  * Error handling workflow
+
+* [Components.md](docs/Components.md)
+  * UI components
+  * Core components
+  * Security components
+  * Component relationships
+  * Extension points
+
+* [ConfigurationModel.md](docs/ConfigurationModel.md)
+  * Task model
+  * Schedule model
+  * Environment model
+  * Validation model
+  * Deployment model
+
+* [Deployment.md](docs/Deployment.md)
+  * Deployment architecture
+  * Deployment targets
+  * Artifact generation
+  * Installation workflow
+  * Activation workflow
+  * Rollback strategy
 
 This document defines the invariants that keep TaskScheduler deterministic, predictable, and operator‑grade.
+
+### Operations
+
+The operations documentation describes how TaskScheduler is administered, maintained, monitored, and supported in production environments.
+
+* [Operations.md](docs/Operations.md)
+  * Startup and shutdown procedures
+  * Scheduler administration
+  * Task lifecycle management
+  * Logging and diagnostics
+  * Remote operations
+  * Backup and recovery
+  * Upgrade procedures
+  * Troubleshooting workflows
+  * Operational best practices
 
 ---
 
