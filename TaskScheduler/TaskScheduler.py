@@ -54,7 +54,7 @@ def init_config(logctx: dict) -> dict:
     )
     project = cfg.get(PROJECTNAME, {})
     config["mode"] = project["mode"]
-    for f in ["features", "gui", "safety", "install"]:
+    for f in ["features", "gui", "safety", "install", "backups", "paths"]:
         block = project.get(f)
         config[f] = block if isinstance(block, dict) else {}
     features = config["features"]

@@ -42,6 +42,7 @@ class CronView(QWidget):
     saveRequested = Signal()
     reloadRequested = Signal()
     transferRequested = Signal()
+    archiveRequested = Signal()
 
     def __init__(
         self,
@@ -142,16 +143,19 @@ class CronView(QWidget):
         self.btn_transfer = QPushButton("Transfer")
         self.btn_save = QPushButton("&Save")
         self.btn_reload = QPushButton("&Reload")
+        self.btn_archive = QPushButton("&Archive")
         actions_group = QGroupBox("Actions")
         actions_layout = QHBoxLayout(actions_group)
         actions_layout.addStretch()
         actions_layout.addWidget(self.btn_transfer)
         actions_layout.addWidget(self.btn_save)
         actions_layout.addWidget(self.btn_reload)
+        actions_layout.addWidget(self.btn_archive)
         self.btn_reload.setEnabled(True)
         self.btn_transfer.setToolTip("Transfer Task to Systemd")
         self.btn_save.setToolTip("Save and reload crontab")
         self.btn_reload.setToolTip("Cancel all changes and reload crontab")
+        self.btn_archive.setToolTip("Browse Archived crontabs")
 
         actions_layout.addStretch()
 
@@ -172,7 +176,9 @@ class CronView(QWidget):
         self.btn_delete_env.clicked.connect(self.delete_env_job)
         self.btn_toggle_env.clicked.connect(self.toggle_env_job)
         self.btn_toggle_task.clicked.connect(self.toggle_cron_job)
+        self.btn_save.clicked.connect(self.saveRequested.emit)
         self.btn_reload.clicked.connect(self.reloadRequested.emit)
+        self.btn_archive.clicked.connect(self.archiveRequested.emit)
     def _environment_selected(self):
         if self.environment_table.selectionModel().hasSelection():
             self.cron_table.blockSignals(True)

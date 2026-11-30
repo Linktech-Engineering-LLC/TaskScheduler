@@ -63,11 +63,22 @@ TaskScheduler:
   install:
     mode: base
     portable_root: null
-paths:
-  config_root: ~/.config/taskscheduler
-  data_root: ~/.local/share/taskscheduler
-  temp_root: ~/.cache/taskscheduler
-  export_root: ~/exports
-  portable_root: null
-  plugins: ~/.local/share/taskscheduler/plugins
-  backups: ~/backups/taskscheduler
+  backups:
+    cron:
+      max_versions: 10
+      compress: true
+    systemd:
+      max_versions: 5
+      compress: true
+    environment:
+      max_versions: 5
+      compress: true
+    
+  paths:
+    config_root: ~/.config/taskscheduler
+    data_root: ~/.local/share/taskscheduler
+    temp_root: ~/.cache/taskscheduler
+    export_root: ~/exports
+    portable_root: null
+    plugins: ~/.local/share/taskscheduler/plugins
+    backups: ~/backups/taskscheduler

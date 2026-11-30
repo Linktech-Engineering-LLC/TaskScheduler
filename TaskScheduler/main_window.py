@@ -15,6 +15,7 @@
 import getpass
 import os
 import tempfile
+from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
@@ -313,9 +314,28 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             tasks=self.cron_rows,
             variables=self.environment_rows,
         )
+        self.update_cron_archive_button()
+        
         self.cron_view_selection()
         self.stack.setCurrentIndex(self.VIEW_CRON)
         self.active_editor = "cron"
+    def update_cron_archive_button(self):
+        backup_root = self.config.get("paths", {}).get("backups")
+
+        if not backup_root:
+            self.cron_view.btn_archive.setEnabled(False)
+            return
+
+        archive_dir = Path(backup_root) / "cron"
+
+        has_archives = (
+            archive_dir.exists()
+            and archive_dir.is_dir()
+            and any(f.is_file() for f in archive_dir.iterdir())
+        )
+
+        self.cron_view.btn_archive.setEnabled(has_archives)
+            
     # ============================================================
     # Dashboard Refresh
     # ============================================================

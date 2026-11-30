@@ -28,6 +28,7 @@ config:
 
     package_manager: str
 
+  backups: dict
   paths: dict
   safety: dict
   install: dict
