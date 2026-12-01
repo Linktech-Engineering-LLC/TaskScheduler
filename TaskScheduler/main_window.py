@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 from PythonTools.gui import QtLoggerMixin, center_on_active_monitor
 from PythonTools.sessions import LocalSession
+from PythonTools.filesystems import ArchiveManager
 
 from TaskScheduler import PROJECTNAME, VERSION
 
@@ -99,6 +100,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.systemd_manager = SystemdManager(logctx=self.logctx)
         self.env_controller = EnvironmentController()
         self.env_model = EnvironmentTableModel([])
+        self.archive_manager = ArchiveManager(logctx=self.logctx)
 
         # --- Services ---
         self.user_service = UserDiscoveryService(
@@ -257,6 +259,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # Tasks
         self.cron_view.reloadRequested.connect(self.load_cron)
+        self.cron_view.saveRequested.connect(self.save_cron_jobs)
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
         self.act_view_env.triggered.connect(lambda: self.show_view("env"))
@@ -371,35 +374,162 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     # ============================================================
     # Cron CRUD (stubs)
     # ============================================================
-    def write_crontab(self):
+    def _build_crontab_lines(
+        self,
+        cron_rows: list[CronEntry],
+        environment_rows: list[EnvironmentVariable],
+    ) -> list[str]:
         """
-        Generate a temporary crontab for inspection.
+        Convert cron data into crontab lines.
         """
-        lines = []
-        for entry in self.cron_rows:
-            if entry.comment:
-                lines.append(f"# {entry.comment}")
-            lines.append(entry.crontab_line())
-            # Spacer between entries
+
+        lines: list[str] = []
+
+        for variable in environment_rows:
+            if variable.comment:
+                lines.append(
+                    f"# {variable.comment}"
+                )
+            lines.append(
+                f"{variable.crontab_line()}"
+            )
+
+        if environment_rows:
             lines.append("")
-        contents = "\n".join(lines) + "\n"
+
+        for entry in cron_rows:
+
+            if entry.comment:
+                lines.append(
+                    f"# {entry.comment}"
+                )
+
+            lines.append(
+                entry.crontab_line()
+            )
+
+            lines.append("")
+
+        return lines
+    def _archive_crontab(
+        self,
+        lines: list[str],
+    ) -> None:
+        """
+        Archive the current crontab.
+        """
+
+        backup_root = (
+            self.config
+            .get("paths", {})
+            .get("backups")
+        )
+
+        if not backup_root:
+            return
+
+        request = {
+            "title": (
+                f"Crontab Archive "
+                f"({self.active_user})"
+            ),
+            "key": (
+                f"cron_{self.active_user}"
+            ),
+            "backups": {
+                "max_versions": 25,
+                "compress": True,
+            },
+            "path": backup_root,
+            "source": PROJECTNAME,
+            "username": self.active_user,
+            "version": 1,
+            "content": lines,
+        }
+
+        if self.archive_manager.should_archive(
+            request
+        ):
+            self.archive_manager.archive(
+                request
+            )
+
+            self.logger.info(
+                f"Archived crontab for "
+                f"{self.active_user}"
+            )
+                
+    def write_crontab(
+        self,
+    ) -> tuple[bool, str]:
+
+        lines = self._build_crontab_lines(
+            self.cron_rows,
+            self.environment_rows,
+        )
+
+        contents = (
+            "\n".join(lines)
+            + "\n"
+        )
+        temp_root = (
+            Path(
+                self.config["paths"]["temp_root"]
+            )
+            .expanduser()
+            .resolve()
+        )
+
+        temp_root.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
         fd, path = tempfile.mkstemp(
             prefix="taskscheduler_",
             suffix=".cron",
+            dir=str(temp_root),
         )
 
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(contents)
 
-            self.logger.info(f"Temporary crontab written to {path}")
+            with os.fdopen(
+                fd,
+                "w",
+                encoding="utf-8",
+            ) as handle:
 
-        except Exception:
-            os.close(fd)
-            raise
-        self.logger.info(f"Temporary crontab written to {path}")
-        print(f"Temporary crontab written to: {path}")
-    
+                handle.write(
+                    contents
+                )
+
+            self.logger.info(
+                f"Temporary crontab written "
+                f"to {path}"
+            )
+
+            return (
+                True,
+                path,
+            )
+
+        except Exception as exc:
+
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+            self.logger.error(
+                f"Unable to write temporary "
+                f"crontab: {exc}"
+            )
+
+            return (
+                False,
+                str(exc),
+            )
+                
     # ============================================================
     # Systemd CRUD (stubs)
     # ============================================================
@@ -496,13 +626,116 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.active_user = self.sidebar.user_selector.currentText() or self.active_user
         self.logger.debug("_create_sidebar: done")
 
-    def save_cron_jobs(self):
-        if not self.cron_dirty:
-            return
-        self.write_crontab()
-        # process any pending moves
-        self.load_cron()
+    def save_cron_jobs(
+        self,
+    ) -> None:
+        """
+        Archive the current crontab and then
+        save the modified crontab.
+        """
 
+        if not self.cron_view.cron_dirty:
+            return
+
+        #
+        # Load current live crontab
+        #
+        if self.active_scope == "user":
+
+            current_rows, current_env = (
+                self.cron_manager.load_user_cron(
+                    user=self.active_user,
+                    session=LocalSession(
+                        logger=self.logger
+                    ),
+                    needs_sudo=(
+                        self.active_user
+                        != getpass.getuser()
+                    ),
+                )
+            )
+
+        else:
+
+            current_rows = (
+                self.cron_manager.load_system_cron()
+            )
+
+            current_env = []
+
+        #
+        # Serialize current live crontab
+        #
+        archive_lines = (
+            self._build_crontab_lines(
+                current_rows,
+                current_env,
+            )
+        )
+
+        #
+        # Archive current state
+        #
+        backup_root = (
+            self.config
+            .get("paths", {})
+            .get("backups")
+        )
+        backup_cron = (
+            self.config
+            .get("backups", {})
+            .get("cron")
+        )
+
+        if backup_root and backup_cron:
+
+            request = {
+                "title": (
+                    f"Crontab Archive "
+                    f"({self.active_user})"
+                ),
+                "key": (
+                    f"cron_{self.active_user}"
+                ),
+                "backups": {
+                    "max_versions": backup_cron.get("max_versions"),
+                    "compress": backup_cron.get("compress", False),
+                },
+                "path": backup_root,
+                "source": PROJECTNAME,
+                "username": self.active_user,
+                "version": 1,
+                "content": archive_lines,
+            }
+
+            if self.archive_manager.should_archive(
+                request
+            ):
+                self.archive_manager.archive(
+                    request
+                )
+
+                self.logger.info(
+                    f"Archived current "
+                    f"crontab for "
+                    f"{self.active_user}"
+                )
+
+        #
+        # Write edited crontab
+        #
+        self.write_crontab()
+
+        #
+        # Reset dirty flag
+        #
+        self.cron_view.cron_dirty = False
+
+        #
+        # Refresh UI from live system
+        #
+        self.load_cron()
+    
     def cron_view_selection(self):
         #
         # Task selection

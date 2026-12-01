@@ -53,3 +53,19 @@ class EnvironmentVariable:
 
     comment: str = ""
     enabled: bool = True
+
+    def crontab_line(self) -> str:
+        """
+        Return environment variable
+        representation for a crontab.
+        """
+
+        line = (
+            f"{self.name}"
+            f"={self.value}"
+        )
+
+        if not self.enabled:
+            return f"#\\{line}"
+
+        return line

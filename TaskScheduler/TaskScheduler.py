@@ -156,6 +156,7 @@ def init_logging() -> dict:
     return {
         "factory": logger_factory,
         "logger": logger,
+        "project_name": PROJECTNAME,
         "level": log_cfg.get("log_level"),
         "highlights": cfg.get("highlight_patterns", {}),
         "subsystems": cfg.get("subsystems", {}),

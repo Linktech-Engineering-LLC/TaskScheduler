@@ -66,13 +66,13 @@ TaskScheduler:
   backups:
     cron:
       max_versions: 10
-      compress: true
+      compress: false
     systemd:
       max_versions: 5
-      compress: true
+      compress: false
     environment:
       max_versions: 5
-      compress: true
+      compress: false
     
   paths:
     config_root: ~/.config/taskscheduler
