@@ -46,6 +46,11 @@ jobs:
           echo "Running shellcheck..."
           shellcheck "**/*.sh" || true
 
+      - name: Install Linux GUI Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1
+
       - name: Install Build Dependencies
         run: |
           python3 -m pip install pytest mypy
