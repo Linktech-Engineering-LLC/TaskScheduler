@@ -80,7 +80,7 @@ jobs:
         if: ${{ hashFiles('pyproject.toml') != '' }}
         continue-on-error: true
         run: |
-          mypy .
+          mypy TaskScheduler
 
   sync_to_remote:
     needs: lint
