@@ -46,6 +46,42 @@ jobs:
           echo "Running shellcheck..."
           shellcheck "**/*.sh" || true
 
+      - name: Install TaskScheduler
+        continue-on-error: true
+        run: |
+          python3 -m pip install -e .[dev]
+
+      - name: Verify Python Environment
+        if: always()
+        continue-on-error: true
+        run: |
+          echo "===== Python ====="
+          which python3 || true
+          python3 --version || true
+
+          echo "===== Pip ====="
+          which pip || true
+          pip --version || true
+
+          echo "===== Pytest ====="
+          which pytest || true
+          pytest --version || true
+
+          echo "===== Installed Packages ====="
+          python3 -m pip list || true
+
+      - name: Pytest
+        if: ${{ hashFiles('tests/**/*.py') != '' }}
+        continue-on-error: true
+        run: |
+          pytest -v
+
+      - name: MyPy
+        if: ${{ hashFiles('pyproject.toml') != '' }}
+        continue-on-error: true
+        run: |
+          mypy .
+
   sync_to_remote:
     needs: lint
     runs-on: ubuntu-latest
