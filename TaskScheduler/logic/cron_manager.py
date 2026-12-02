@@ -6,14 +6,19 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-22
+ Modified: 2026-12-02
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
 """
 import getpass
 import inspect
+import os
+import shlex
+import tempfile
+from pathlib import Path
 
+from PythonTools.filesystems import ArchiveManager
 from PythonTools.gui import LoggerMixin
 
 from TaskScheduler import PROJECTNAME
@@ -23,31 +28,163 @@ from ..environment import EnvironmentVariable
 
 
 class CronManager(LoggerMixin):
-    def __init__(self, config: dict | None = None, logctx: dict | None = None):
+    def __init__(
+        self,
+        config: dict | None = None,
+        logctx: dict | None = None,
+    ):
         self.config = config or {}
-        self._init_logger(logctx, "CRONMANAGER", PROJECTNAME)
+
+        self._init_logger(
+            logctx,
+            "CRONMANAGER",
+            PROJECTNAME,
+        )
+
         self.finalize_logging_wrappers()
-        self.logger.info("Initializing CronManager")
 
-    def load_user_cron(self, user: str, session, needs_sudo=False):
-        # Determine current user (local or remote)
-        current_user = getattr(session, "username", getpass.getuser())
+        self.archive_manager = ArchiveManager(
+            logctx=self.logctx
+        )
 
-        # Build correct command (NO sudo here)
-        cmd = "crontab -l" if user == current_user else f"crontab -u {user} -l"
+        self.paths = self.config.get(
+            "paths",
+            {},
+        )
 
-        if self.logctx and self.logctx.get("level") == "DEBUG":
-            fname = inspect.stack()[0].function
-            self.logger.debug(f"{fname} command = {cmd}")
+        self.backups = (
+            self.config
+            .get("backups", {})
+            .get("cron", {})
+        )
 
-        # Run command — session decides sudo, not CronManager
-        output = session.run(cmd, use_sudo=needs_sudo)
+        self.features = (
+            self.config
+            .get("features", {})
+            .get("cron", {})
+        )
 
-        # Parse cron lines
-        cron_entries, environment_variables = self._parse_cron(output.msg)
+        self.temp_root = self.paths.get(
+            "temp_root"
+        )
 
-        return cron_entries, environment_variables
+        if not self.temp_root:
 
+            raise ValueError(
+                "paths.temp_root is not configured"
+            )
+
+    def _archive_crontab(
+        self,
+        user: str,
+        lines: list[str],
+    ) -> None:
+        """
+        Archive the current crontab.
+        """
+
+        backup_root = self.paths.get(
+            "backups"
+        )
+
+        if not backup_root or not self.backups:
+            return
+
+        request = {
+            "title": (
+                f"Crontab Archive "
+                f"({user})"
+            ),
+            "key": (
+                f"cron_{user}"
+            ),
+            "backups": {
+                "max_versions": self.backups.get(
+                    "max_versions",
+                    25,
+                ),
+                "compress": self.backups.get(
+                    "compress",
+                    True,
+                ),
+            },
+            "path": backup_root,
+            "source": PROJECTNAME,
+            "username": user,
+            "version": 1,
+            "content": lines,
+        }
+
+        if self.archive_manager.should_archive(
+            request
+        ):
+            self.archive_manager.archive(
+                request
+            )
+
+            self.logger.info(
+                f"Archived crontab for "
+                f"{user}"
+            )
+    def _build_crontab_lines(
+        self,
+        cron_rows: list[CronEntry],
+        environment_rows: list[EnvironmentVariable],
+    ) -> list[str]:
+        """
+        Convert cron data into crontab lines.
+        """
+
+        lines: list[str] = []
+
+        for variable in environment_rows:
+            if variable.comment:
+                lines.append(
+                    f"# {variable.comment}"
+                )
+            lines.append(
+                f"{variable.crontab_line()}"
+            )
+
+        if environment_rows:
+            lines.append("")
+
+        for entry in cron_rows:
+
+            if entry.comment:
+                lines.append(
+                    f"# {entry.comment}"
+                )
+
+            lines.append(
+                entry.crontab_line()
+            )
+
+            lines.append("")
+
+        return lines
+
+    def _create_temp_crontab_file(
+        self,
+    ) -> tuple[int, str]:
+
+        temp_root = (
+            Path(self.temp_root)
+            .expanduser()
+            .resolve()
+        )
+
+        temp_root.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        return tempfile.mkstemp(
+            prefix="taskscheduler_",
+            suffix=".cron",
+            dir=str(temp_root),
+        )
+    
     def _parse_cron(self, output: str):
         lines = [l.rstrip() for l in output.splitlines()]
 
@@ -179,7 +316,116 @@ class CronManager(LoggerMixin):
             pending_comment = ""
 
         return cron_entries, environment_variables
-        
+    def install_crontab(
+        self,
+        session,
+        crontab_file: str,
+    ) -> tuple[bool, str]:
+
+        self.logger.info(
+            f"Installing crontab from "
+            f"{crontab_file}"
+        )
+        result = session.run(
+            f"crontab "
+            f"{shlex.quote(crontab_file)}"
+        )
+
+        if result.returncode != 0:
+
+            self.logger.error(
+                f"Failed to install crontab: "
+                f"{result.stderr}"
+            )
+
+            return (
+                False,
+                result.stderr,
+            )
+
+        self.logger.info(
+            "Crontab installed successfully."
+        )
+
+        return (
+            True,
+            result.stdout,
+        )
+    def load_user_cron(
+        self,
+        user: str,
+        session,
+        needs_sudo: bool = False,
+    ) -> tuple[
+        list[CronEntry],
+        list[EnvironmentVariable],
+    ]:
+    
+        current_user = getattr(
+            session,
+            "username",
+            getpass.getuser(),
+        )
+
+        cmd = (
+            "crontab -l"
+            if user == current_user
+            else f"crontab -u {user} -l"
+        )
+
+        if (
+            self.logctx
+            and self.logctx.get("level") == "DEBUG"
+        ):
+            fname = inspect.stack()[0].function
+            self.logger.debug(
+                f"{fname} command = {cmd}"
+            )
+
+        output = session.run(
+            cmd,
+            use_sudo=needs_sudo,
+        )
+
+        #
+        # User has no crontab.
+        #
+        if output.returncode != 0:
+
+            stderr = (
+                output.stderr
+                or output.err
+                or ""
+            ).lower()
+
+            if "no crontab for" in stderr:
+
+                self.logger.info(
+                    f"No crontab exists for "
+                    f"{user}"
+                )
+
+                return [], []
+
+            self.logger.error(
+                f"Unable to load crontab "
+                f"for {user}: "
+                f"{output.stderr}"
+            )
+
+            return [], []
+
+        cron_entries, environment_variables = (
+            self._parse_cron(
+                output.msg
+            )
+        )
+
+        return (
+            cron_entries,
+            environment_variables,
+        )
+            
     def parse_schedule(self, schedule: str):
         """
         Convert a cron schedule string into a CronEntry object.
@@ -201,3 +447,171 @@ class CronManager(LoggerMixin):
             dow=dow,
             command="",  # command will be filled in later
         )
+    def save_crontab(
+        self,
+        scope: str,
+        user: str,
+        cron_rows: list[CronEntry],
+        environment_rows: list[EnvironmentVariable],
+        session,
+    ) -> tuple[bool, str]:
+        """
+        Archive the current crontab and install
+        the edited crontab.
+        """
+
+        #
+        # Load current live crontab
+        #
+        if scope == "user":
+
+            current_rows, current_env = (
+                self.load_user_cron(
+                    user=user,
+                    session=session,
+                    needs_sudo=(
+                        user != getpass.getuser()
+                    ),
+                )
+            )
+
+        else:
+            return (
+                False,
+                "System crontab saving is not yet implemented"
+            )
+
+        #
+        # Serialize current live crontab
+        #
+        archive_lines = (
+            self._build_crontab_lines(
+                current_rows,
+                current_env,
+            )
+        )
+
+        #
+        # Archive current state
+        #
+        self._archive_crontab(
+            user=user,
+            lines=archive_lines,
+        )
+
+        #
+        # Write edited crontab
+        #
+        success, temp_file = (
+            self.write_crontab_file(
+                cron_rows,
+                environment_rows,
+            )
+        )
+
+        if not success:
+
+            return (
+                False,
+                f"Failed to create temporary crontab: "
+                f"{temp_file}",
+            )
+
+        #
+        # Install edited crontab
+        #
+        success, message = (
+            self.install_crontab(
+                session,
+                temp_file,
+            )
+        )
+
+        #
+        # Cleanup temporary file
+        #
+        try:
+
+            os.unlink(
+                temp_file
+            )
+
+        except OSError:
+
+            pass
+
+        if not success:
+
+            #
+            # No rollback required because
+            # crontab installation is atomic.
+            #
+            return (
+                False,
+                f"Install Failed: {message}",
+            )
+
+        return (
+            True,
+            "Crontab saved successfully.",
+        )
+        
+    def write_crontab_file(
+        self,
+        cron_rows: list[CronEntry],
+        environment_rows: list[EnvironmentVariable],
+    ) -> tuple[bool, str]:
+
+        lines = self._build_crontab_lines(
+            cron_rows,
+            environment_rows,
+        )
+
+        contents = (
+            "\n".join(lines)
+            + "\n"
+        )
+
+
+        fd, path = (
+            self._create_temp_crontab_file()
+        )
+
+        try:
+
+            with os.fdopen(
+                fd,
+                "w",
+                encoding="utf-8",
+            ) as handle:
+
+                handle.write(
+                    contents
+                )
+
+            self.logger.info(
+                f"Temporary crontab written "
+                f"to {path}"
+            )
+
+            return (
+                True,
+                path,
+            )
+
+        except Exception as exc:
+
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+            self.logger.error(
+                f"Unable to write temporary "
+                f"crontab: {exc}"
+            )
+
+            return (
+                False,
+                str(exc),
+            )                
