@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 from PythonTools.filesystems import ArchiveManager
-from PythonTools.gui import LoggerMixin
+from PythonTools.gui.logger_mixin import LoggerMixin
 
 from TaskScheduler import PROJECTNAME
 
