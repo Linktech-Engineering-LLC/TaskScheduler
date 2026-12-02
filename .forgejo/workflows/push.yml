@@ -46,8 +46,9 @@ jobs:
           echo "Running shellcheck..."
           shellcheck "**/*.sh" || true
 
-      - name: Install PythonTools
+      - name: Install Build Dependencies
         run: |
+          python3 -m pip install pytest mypy
           python3 -m pip install \
             git+http://dad:3000/linux/PythonTools.git
 
@@ -81,13 +82,13 @@ jobs:
         if: ${{ hashFiles('tests/**/*.py') != '' }}
         continue-on-error: true
         run: |
-          python3 -m pytest -v
+          python -m pytest -v
 
       - name: MyPy
         if: ${{ hashFiles('pyproject.toml') != '' }}
         continue-on-error: true
         run: |
-         python3 -m mypy TaskScheduler
+          python -m mypy TaskScheduler
 
   sync_to_remote:
     needs: lint
