@@ -46,10 +46,17 @@ jobs:
           echo "Running shellcheck..."
           shellcheck "**/*.sh" || true
 
-      - name: Install TaskScheduler
-        continue-on-error: true
+      - name: Install PythonTools
         run: |
-          python3 -m pip install -e .[dev]
+          python3 -m pip install \
+            git+http://dad:3000/linux/PythonTools.git
+
+      - name: Install TaskScheduler
+        run: |
+          python3 -m pip install -e .
+      - name: Verify PythonTools
+        run: |
+          python3 -c "import PythonTools; print('PythonTools OK')"
 
       - name: Verify Python Environment
         if: always()
