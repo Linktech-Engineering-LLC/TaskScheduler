@@ -83,6 +83,14 @@ jobs:
           echo "===== Installed Packages ====="
           python3 -m pip list || true
 
+      - name: Inspect PythonTools GUI Init
+        run: |
+          python3 - <<'EOF'
+          import PythonTools.gui
+          import inspect
+          print(inspect.getfile(PythonTools.gui))
+          EOF
+
       - name: Pytest
         if: ${{ hashFiles('tests/**/*.py') != '' }}
         continue-on-error: true
