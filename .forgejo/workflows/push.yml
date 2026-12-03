@@ -48,8 +48,8 @@ jobs:
 
       - name: Install Qt
         run: |
-          sudo apt update
-          sudo apt install -y qt6-base-dev
+          apt update
+          apt install -y qt6-base-dev
 
       - name: Install Build Dependencies
         run: |
