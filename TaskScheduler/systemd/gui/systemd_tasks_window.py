@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-11-17
+ Modified: 2026-12-03
  File: taskscheduler/systemd/gui/systemd_tasks_window.py
  Version: 1.0.0
  Description: Description of this module
@@ -35,12 +35,12 @@ class SystemdTasksWindow(QWidget, QtLoggerMixin):
         self.logger.info("SystemdTasksWindow Initialized.")
 
         self.setWindowTitle("Systemd Tasks")
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout = QVBoxLayout(self)
 
         # Header
         header = QLabel("<b>Systemd Tasks</b>")
-        header.setTextFormat(Qt.RichText)
+        header.setTextFormat(Qt.TextFormat.RichText)
         layout.addWidget(header)
 
         # Table of tasks

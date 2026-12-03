@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-28
- Modified: 2026-11-18
+ Modified: 2026-12-03
  File: taskscheduler/cron_editor.py
  Version: 1.0.0
  Description: Description of this module
@@ -135,20 +135,23 @@ class CronJobEditor(QDialog):
 
     # Helper methods for compact grids
     def _make_grid_group(self, field: CronField, show_title: bool = True):
-        if show_title:
-            group = QGroupBox(field.name)
-        else:
-            group = QWidget()
+        group: QWidget = (
+            QGroupBox(field.name)
+            if show_title
+            else QWidget()
+        )
 
         layout = QGridLayout(group)
         buttons = []
 
         for i, label in enumerate(field.labels):
             btn = QPushButton(str(label))
+            cron_value = field.values[i]
+            setattr(btn, "cron_value", cron_value)
             btn.cron_value = field.values[i]
             btn.setCheckable(True)
             if field.expanding:
-                btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+                btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             elif field.button_width:
                 btn.setFixedWidth(field.button_width)
             btn.setFixedHeight(field.button_height)
@@ -158,7 +161,7 @@ class CronJobEditor(QDialog):
 
         set_all = QPushButton("Set All")
         set_all.setToolTip("Click to set all in group")
-        set_all.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        set_all.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout.addWidget(
             set_all, (len(field.labels) // field.columns) + 1, 0, 1, field.columns
         )

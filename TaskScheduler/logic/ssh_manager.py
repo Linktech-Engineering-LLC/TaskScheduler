@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2026-12-03
  File: timerdeck/logic/ssh_manager.py
  Version: 1.0.0
  Description: Description of this module

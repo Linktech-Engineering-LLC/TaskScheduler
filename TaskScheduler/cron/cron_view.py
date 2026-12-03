@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-11-23
+ Modified: 2026-12-03
  File: TaskScheduler/ui/cron/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View
@@ -22,8 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..environment import EnvironmentTableWidget, EnvironmentVariableEditor
-from . import CronJobEditor, CronTableWidget
+from ..environment import EnvironmentTableWidget, EnvironmentVariableEditor, EnvironmentVariable
+from . import CronJobEditor, CronTableWidget, CronEntry
 
 
 class CronView(QWidget):
@@ -53,8 +53,8 @@ class CronView(QWidget):
         super().__init__(parent)
 
         self.config = config or {}
-        self.cron_rows = []
-        self.environment_rows = []
+        self.cron_rows: list[CronEntry] = []
+        self.environment_rows: list[EnvironmentVariable] = []
         self.cron_dirty = False
         self._build_ui(logctx)
         self._wire_signals()

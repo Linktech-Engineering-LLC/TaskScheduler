@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-30
- Modified: 2026-11-22
+ Modified: 2026-12-03
  File: taskscheduler/environment/tablemodel.py
  Version: 1.0.0
  Description: Description of this module
@@ -53,10 +53,15 @@ class EnvironmentTableModel(QAbstractTableModel):
         parent = parent or QModelIndex()
         return len(self.HEADERS)
 
-    def headerData(self, section: int, orientation: Qt.Orientation, role: int):
-        if role != Qt.DisplayRole:
+    def headerData(
+        self,
+        section: int,
+        orientation: Qt.Orientation,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ):
+        if role != Qt.ItemDataRole.DisplayRole:
             return None
-        if orientation == Qt.Horizontal:
+        if orientation == Qt.Orientation.Horizontal:
             return self.HEADERS[section]
         return None
 
@@ -64,7 +69,7 @@ class EnvironmentTableModel(QAbstractTableModel):
     # Data retrieval
     # ------------------------------------------------------------
 
-    def data(self, index: QModelIndex, role: int = Qt.DisplayRole):
+    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
         if not index.isValid():
             return None
 
@@ -72,7 +77,7 @@ class EnvironmentTableModel(QAbstractTableModel):
         col = index.column()
 
         # --- Text display ---
-        if role in (Qt.DisplayRole, Qt.EditRole):
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             if col == self.COLUMN_VARIABLE:
                 return entry.variable
             elif col == self.COLUMN_VALUE:
@@ -85,7 +90,7 @@ class EnvironmentTableModel(QAbstractTableModel):
                 return entry.comment
 
         # --- Color coding for status ---
-        if role == Qt.ForegroundRole and col == self.COLUMN_STATUS:
+        if role == Qt.ItemDataRole.ForegroundRole and col == self.COLUMN_STATUS:
             if entry.status == Status.MASKED:
                 return QColor("#c0392b")  # red
             if entry.status == Status.OVERRIDDEN:
@@ -101,15 +106,15 @@ class EnvironmentTableModel(QAbstractTableModel):
 
     def flags(self, index: QModelIndex):
         if not index.isValid():
-            return Qt.ItemIsEnabled
+            return Qt.ItemFlag.ItemIsEnabled
 
         if index.column() == self.COLUMN_COMMENT:
-            return Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsEditable
+            return Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsEditable
 
-        return Qt.ItemIsSelectable | Qt.ItemIsEnabled
+        return Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
 
     def setData(self, index: QModelIndex, value, role: int = Qt.EditRole):
-        if role == Qt.EditRole and index.column() == self.COLUMN_COMMENT:
+        if role == Qt.ItemDataRole.EditRole and index.column() == self.COLUMN_COMMENT:
             self.entries[index.row()].comment = value
             self.dataChanged.emit(index, index)
             return True

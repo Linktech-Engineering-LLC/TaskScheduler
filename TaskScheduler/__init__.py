@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2026-12-03
  File: timerdeck/__init__.py
  Version: 1.0.0
  Description: Description of this module
@@ -17,8 +17,8 @@ from PythonTools.utils import read_toml
 
 try:
     PROGMETA = metadata(__name__)
-    PROJECTNAME = PROGMETA.get("name")
-    VERSION = PROGMETA.get("version")
+    PROJECTNAME = PROGMETA.get("name") or "TaskScheduler"
+    VERSION = PROGMETA.get("version") or "0.0.0"
 except PackageNotFoundError:
     from PythonTools.utils import read_toml
 

@@ -6,13 +6,13 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-11-22
+ Modified: 2026-12-03
  File: taskscheduler/ui/widgets/environment_table.py
  Version: 1.0.0
  Description: Environment Variable Table Widget
 """
 
-from PySide6.QtWidgets import QTableWidget, QTableWidgetItem
+from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QAbstractItemView
 from PythonTools.gui import QtLoggerMixin
 
 from TaskScheduler import PROJECTNAME
@@ -52,8 +52,8 @@ class EnvironmentTableWidget(QTableWidget, QtLoggerMixin):
 
         self.verticalHeader().setVisible(False)
 
-        self.setSelectionBehavior(QTableWidget.SelectRows)
-        self.setSelectionMode(QTableWidget.SingleSelection)
+        self.setSelectionBehavior(QAbstractItemView.selectionBehavior.SelectRows)
+        self.setSelectionMode(QAbstractItemView.selectionMode.SingleSelection)
 
         self.setAlternatingRowColors(True)
 

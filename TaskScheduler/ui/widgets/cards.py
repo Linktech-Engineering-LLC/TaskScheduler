@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2026-12-03
  File: taskscheduler/ui/widgets/cards.py
  Version: 1.0.0
  Description: Description of this module
@@ -35,14 +35,14 @@ def make_card(title: str, value: str, icon_name: str) -> QFrame:
 
     icon_label = QLabel()
     icon_label.setPixmap(icon(icon_name).pixmap(32, 32))
-    icon_label.setAlignment(Qt.AlignCenter)
+    icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
     title_label = QLabel(title)
-    title_label.setAlignment(Qt.AlignCenter)
+    title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
     title_label.setObjectName("DashboardTitle")
 
     value_label = QLabel(value)
-    value_label.setAlignment(Qt.AlignCenter)
+    value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
     value_label.setObjectName("DashboardValue")
 
     layout.addWidget(icon_label)

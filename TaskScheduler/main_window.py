@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-02
+ Modified: 2026-12-03
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -64,7 +64,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         # --- State ---
         self.cron_rows: list[CronEntry] = []
         self.environment_rows: list[EnvironmentVariable] = []
-        self.active_editor = None
+        self.active_editor: str | None = None
         self.active_view = "dashboard"
         self.remote_mode = False
         self.active_host = ""
@@ -128,7 +128,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             title += f" — {self.mode}"
         self.setWindowTitle(title)
         self.resize(1100, 700)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowCloseButtonHint)
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowCloseButtonHint)
         self.statusBar().showMessage("Ready")
         self.request_close.connect(self.handle_close_request)
 
