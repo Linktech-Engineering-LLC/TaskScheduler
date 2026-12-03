@@ -11,16 +11,22 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     container:
-      image: dad:3000/linux/leon-ci:latest
+      image: dad:3000/linux/python-qt:latest
 
     steps:
+      - name: Verify Container Image
+        run: |
+          echo "===== Toolchain ====="
+          python --version
+          qmake6 --version
+          ruff --version
+          pytest --version
+          mypy --version
+          yamllint --version
+          shellcheck --version
+
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
 
       - name: Ruff lint
         run: |
@@ -46,14 +52,8 @@ jobs:
           echo "Running shellcheck..."
           shellcheck "**/*.sh" || true
 
-      - name: Install Qt
-        run: |
-          apt update
-          apt install -y qt6-base-dev
-
       - name: Install Build Dependencies
         run: |
-          python3 -m pip install pytest mypy
           python3 -m pip install \
             git+http://dad:3000/linux/PythonTools.git
 
@@ -95,19 +95,19 @@ jobs:
         if: ${{ hashFiles('tests/**/*.py') != '' }}
         continue-on-error: true
         run: |
-          python -m pytest -v
+          pytest -v
 
       - name: MyPy
         if: ${{ hashFiles('pyproject.toml') != '' }}
         continue-on-error: true
         run: |
-          python -m mypy TaskScheduler
+          mypy TaskScheduler
 
   sync_to_remote:
     needs: lint
     runs-on: ubuntu-latest
     container:
-      image: dad:3000/linux/leon-ci:latest
+      image: dad:3000/linux/python-ci:latest
 
     steps:
       - name: Checkout code
