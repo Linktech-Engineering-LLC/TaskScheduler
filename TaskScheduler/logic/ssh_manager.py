@@ -20,7 +20,7 @@ class SSHManager:
         self.session: SSHSession | None = None
 
     def connect(self, host: str, user: str):
-        self.session = SSHSession(host=host, user=user)
+        self.session = SSHSession(hostname=host, username=user)
 
     def run(self, command: str):
         if self.session is None:
