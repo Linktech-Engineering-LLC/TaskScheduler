@@ -52,8 +52,13 @@ class EnvironmentTableWidget(QTableWidget, QtLoggerMixin):
 
         self.verticalHeader().setVisible(False)
 
-        self.setSelectionBehavior(QAbstractItemView.selectionBehavior.SelectRows)
-        self.setSelectionMode(QAbstractItemView.selectionMode.SingleSelection)
+        self.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+
+        self.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
 
         self.setAlternatingRowColors(True)
 

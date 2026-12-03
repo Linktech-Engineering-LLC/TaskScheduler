@@ -166,9 +166,13 @@ class CronJobEditor(QDialog):
         )
 
         layout.setRowStretch((len(field.labels) // field.columns) + 2, 1)
-        set_all.clicked.connect(lambda: [b.setChecked(True) for b in buttons])
+        def _check_all() -> None:
+            for b in buttons:
+                b.setChecked(True)
 
-        group.buttons = buttons
+        set_all.clicked.connect(_check_all)
+
+        setattr(group, "buttons", buttons)
         return group
 
     def _make_months_group(self):
@@ -232,25 +236,25 @@ class CronJobEditor(QDialog):
         self.boot_box.setChecked(entry.boot)
 
         # --- Months ---
-        for btn in self.months_group.buttons:
+        for btn in getattr(self.months_group, "buttons", []):
             btn.setChecked(
                 entry.month == "*" or getattr(btn, "cron_value") in entry.month.split(",")
             )
 
         # --- Days of Month ---
-        for btn in self.days_group.buttons:
+        for btn in getattr(self.days_group.buttons, "buttons", []):
             btn.setChecked(entry.dom == "*" or btn.text() in entry.dom.split(","))
 
         # --- Days of Week ---
-        for btn in self.weekdays_group.buttons:
+        for btn in getattr(self.weekdays_group.buttons, "buttons", []):
             btn.setChecked(entry.dow == "*" or getattr(btn, "cron_value") in entry.dow.split(","))
 
         # --- Hours ---
-        for btn in self.hours_group.buttons:
+        for btn in getattr(self.hours_group.buttons, "buttons", []):
             btn.setChecked(entry.hour == "*" or getattr(btn, "cron_value") in entry.hour.split(","))
 
         # --- Minutes ---
-        minute_buttons = self.minutes_group.minute_grid.buttons
+        minute_buttons = getattr(self.minutes_group.minute_grid.buttons, "buttons", [])
         for btn in minute_buttons:
             btn.setChecked(
                 entry.minute == "*" or getattr(btn, "cron_value") in entry.minute.split(",")
