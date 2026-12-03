@@ -46,10 +46,10 @@ jobs:
           echo "Running shellcheck..."
           shellcheck "**/*.sh" || true
 
-      - name: Install Linux GUI Dependencies
+      - name: Install Qt
         run: |
-          apt-get update
-          apt-get install -y libgl1
+          sudo apt update
+          sudo apt install -y qt6-base-dev
 
       - name: Install Build Dependencies
         run: |
