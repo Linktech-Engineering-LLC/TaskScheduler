@@ -15,8 +15,12 @@
 from __future__ import annotations
 
 from typing import ClassVar
-
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtCore import (
+    QAbstractTableModel,    
+    QModelIndex,
+    QPersistentModelIndex,
+    Qt,
+)
 from PySide6.QtGui import QColor
 
 from .model import ResolvedEnvEntry, Status
@@ -69,7 +73,11 @@ class EnvironmentTableModel(QAbstractTableModel):
     # Data retrieval
     # ------------------------------------------------------------
 
-    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
+    def data(
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ):
         if not index.isValid():
             return None
 
@@ -104,7 +112,10 @@ class EnvironmentTableModel(QAbstractTableModel):
     # Editing support
     # ------------------------------------------------------------
 
-    def flags(self, index: QModelIndex):
+    def flags(
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+    ):        
         if not index.isValid():
             return Qt.ItemFlag.ItemIsEnabled
 
@@ -113,7 +124,12 @@ class EnvironmentTableModel(QAbstractTableModel):
 
         return Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
 
-    def setData(self, index: QModelIndex, value, role: int = Qt.EditRole):
+    def setData(
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+        value,
+        role: int = Qt.ItemDataRole.EditRole,
+    ):
         if role == Qt.ItemDataRole.EditRole and index.column() == self.COLUMN_COMMENT:
             self.entries[index.row()].comment = value
             self.dataChanged.emit(index, index)
