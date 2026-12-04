@@ -6,13 +6,17 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-08
- Modified: 2026-11-17
+ Modified: 2026-12-04
  File: TaskScheduler/models/__init__.py
  Version: 1.0.0
  Description: Description of this module
 """
 
 from .environment_vm import EnvironmentViewModel
-from .scheduler_caps import SchedulerCapabilities
+from .scheduler_caps import SchedulerCapabilities, ExecutionScope
 
-__all__ = ["EnvironmentViewModel", "SchedulerCapabilities"]
+__all__ = [
+    "EnvironmentViewModel", 
+    "SchedulerCapabilities", 
+    "ExecutionScope"
+]

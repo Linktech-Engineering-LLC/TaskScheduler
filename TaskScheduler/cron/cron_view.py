@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-12-03
+ Modified: 2026-12-04
  File: TaskScheduler/ui/cron/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View
@@ -43,6 +43,7 @@ class CronView(QWidget):
     reloadRequested = Signal()
     transferRequested = Signal()
     archiveRequested = Signal()
+    runRequested = Signal()
 
     def __init__(
         self,
@@ -121,10 +122,12 @@ class CronView(QWidget):
         self.btn_edit_task = QPushButton("Edit")
         self.btn_delete_task = QPushButton("Delete")
         self.btn_toggle_task = QPushButton("Toggle")
+        self.btn_run_task = QPushButton("Run")
 
         cron_buttons.addWidget(self.btn_add_task)
         cron_buttons.addWidget(self.btn_edit_task)
         cron_buttons.addWidget(self.btn_delete_task)
+        cron_buttons.addWidget(self.btn_run_task)
         cron_buttons.addStretch()
         cron_buttons.addWidget(self.btn_toggle_task)
         self.btn_add_task.setEnabled(True)
@@ -132,6 +135,7 @@ class CronView(QWidget):
         self.btn_edit_task.setToolTip("Edit the Current Scheduled Task")
         self.btn_delete_task.setToolTip("Remove the selected Scheduled Task")
         self.btn_toggle_task.setToolTip("Toggle the Scheduled Task Status (Enable/Disable)")
+        self.btn_run_task.setToolTip("Execute the selected command")
 
         main_layout.addWidget(cron_group, 1)
 
@@ -142,7 +146,7 @@ class CronView(QWidget):
 
         self.btn_transfer = QPushButton("Transfer")
         self.btn_save = QPushButton("&Save")
-        self.btn_reload = QPushButton("&Reload")
+        self.btn_reload = QPushButton("Re&load")
         self.btn_archive = QPushButton("&Archive")
         actions_group = QGroupBox("Actions")
         actions_layout = QHBoxLayout(actions_group)
@@ -179,6 +183,7 @@ class CronView(QWidget):
         self.btn_save.clicked.connect(self.saveRequested.emit)
         self.btn_reload.clicked.connect(self.reloadRequested.emit)
         self.btn_archive.clicked.connect(self.archiveRequested.emit)
+        self.btn_run_task.clicked.connect(self.runRequested.emit)
     def _environment_selected(self):
         if self.environment_table.selectionModel().hasSelection():
             self.cron_table.blockSignals(True)
@@ -381,4 +386,5 @@ class CronView(QWidget):
         self.btn_delete_task.setEnabled(selected)
         self.btn_toggle_task.setEnabled(selected)
         self.btn_transfer.setEnabled(selected)
+        self.btn_run_task.setEnabled(selected)
     

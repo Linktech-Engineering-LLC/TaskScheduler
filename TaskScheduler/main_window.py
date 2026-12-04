@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-03
+ Modified: 2026-12-04
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from PythonTools.gui import QtLoggerMixin, center_on_active_monitor
-from PythonTools.sessions import LocalSession
+from PythonTools.sessions import LocalSession, BaseSession
 
 from TaskScheduler import PROJECTNAME, VERSION
 
@@ -41,6 +41,7 @@ from .environment import (
 )
 from .helpers import distro
 from .logic import CronManager, EnvManager, HostManager, SystemdManager, UserManager
+from .models import ExecutionScope
 from .services import UserDiscoveryService
 from .systemd.gui.systemd_tasks_window import SystemdTasksWindow
 from .ui.widgets import (
@@ -65,6 +66,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_rows: list[CronEntry] = []
         self.environment_rows: list[EnvironmentVariable] = []
         self.active_editor: str | None = None
+        self.active_session: BaseSession = LocalSession(logger=self.logger)
         self.active_view = "dashboard"
         self.remote_mode = False
         self.active_host = ""
@@ -106,8 +108,13 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         # --- Active User ---
         users = self.user_manager.get_users()
-        self.active_user = users[0] if users else getpass.getuser()
-        self.active_scope = "user"
+        active_user = users[0] if users else getpass.getuser()
+        self.active_scope: ExecutionScope = ExecutionScope(
+            scope="user",
+            user=active_user,
+            host="localhost",
+            needs_sudo=(active_user != getpass.getuser())
+        )
 
         # --- Icons ---
         self.icon_dashboard = icon("dashboard.svg")
@@ -258,6 +265,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         # Tasks
         self.cron_view.reloadRequested.connect(self.load_cron)
         self.cron_view.saveRequested.connect(self.save_cron_jobs)
+        self.cron_view.runRequested.connect(self.run_selected_cron_job)
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
         self.act_view_env.triggered.connect(lambda: self.show_view("env"))
@@ -298,12 +306,12 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     def load_cron(self):
         scope = self.active_scope
 
-        if scope == "user":
+        if scope.scope == "user":
             self.cron_rows, self.environment_rows = (
                 self.cron_manager.load_user_cron(
-                    user=self.active_user,
-                    session=LocalSession(logger=self.logger),
-                    needs_sudo=(self.active_user != getpass.getuser()),
+                    user=scope.user,
+                    session=self.active_session,
+                    needs_sudo=scope.needs_sudo,
                 )
             )
         else:
@@ -327,7 +335,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             self.cron_view.btn_archive.setEnabled(False)
             return
 
-        archive_dir = Path(os.path.expanduser(backup_root)) / f"cron_{self.active_user}"
+        archive_dir = Path(os.path.expanduser(backup_root)) / f"cron_{self.active_scope.user}"
 
         has_archives = (
             archive_dir.exists()
@@ -341,19 +349,21 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     # Dashboard Refresh
     # ============================================================
     def refresh_dashboard(self):
-        user = self.active_user
-        needs_sudo = self.sidebar.user_selector.currentText() != getpass.getuser()
+        scope = self.active_scope
 
         self.cron_rows, self.environment_rows = (
             self.cron_manager.load_user_cron(
-                user=user,
-                session=LocalSession(logger=self.logger),
-                needs_sudo=needs_sudo,
+                user=scope.user,
+                session=self.active_session,
+                needs_sudo=scope.needs_sudo,
             )
         )
         self.dashboard.set_cron_tasks(self.cron_rows)
 
-        systemd_rows = self.systemd_manager.load_timers(user, self.active_scope)
+        systemd_rows = self.systemd_manager.load_timers(
+            session=self.active_session,
+            scope=self.active_scope,
+        )
         self.dashboard.set_systemd_tasks(systemd_rows)
 
         entries = self.env_controller.load_environment(EnvironmentMode.USER)
@@ -363,9 +373,10 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     # Sidebar Callbacks
     # ============================================================
     def on_user_changed(self, user: str):
-        self.active_user = user
-
-        if self.active_view == "cron" and self.active_scope == "user":
+        self.active_scope.user = user
+        self.active_scope.needs_sudo = ( user != getpass.getuser())
+        
+        if self.active_view == "cron" and self.active_scope.scope == "user":
             self.load_cron()
         elif self.active_view == "dashboard":
             self.refresh_dashboard()
@@ -379,12 +390,9 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         success, message = (
             self.cron_manager.save_crontab(
                 scope=self.active_scope,
-                user=self.active_user,
                 cron_rows=self.cron_rows,
                 environment_rows=self.environment_rows,
-                session=LocalSession(
-                    logger=self.logger,
-                ),
+                session=self.active_session
             )
         )
 
@@ -469,12 +477,12 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     def open_docs_page(self):
         self.logger.info("Docs page placeholder")
 
-    def set_scope(self, scope: str):
+    def set_scope(self, scope: ExecutionScope):
         self.active_scope = scope
         self.systemd_manager.set_scope(scope)
-        icon = self.icon_systemd_user if scope == "user" else self.icon_systemd_system
+        icon = self.icon_systemd_user if scope.scope == "user" else self.icon_systemd_system
         self.act_view_systemd.setIcon(icon)
-        self.statusBar().showMessage(f"Scope changed to: {scope.capitalize()}")
+        self.statusBar().showMessage(f"Scope changed to: {scope.scope.capitalize()}")
 
     def _create_sidebar(self):
 
@@ -491,7 +499,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             config=self.config,
             logctx=self.logctx,
         )
-        self.active_user = self.sidebar.user_selector.currentText() or self.active_user
+        self.active_scope.user = self.sidebar.user_selector.currentText() or self.active_scope.user
         self.logger.debug("_create_sidebar: done")
 
     
@@ -513,4 +521,40 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         #
         self.cron_view.update_environment_buttons()
         self.cron_view.update_task_buttons()
+    def run_selected_cron_job(self):
+        row = self.cron_view.cron_table.selected_row()
 
+        if row < 0 or row >= len(self.cron_view.cron_rows):
+            return
+
+        entry = self.cron_view.cron_rows[row]
+        reply = QMessageBox.question(
+            self,
+            "Run Task",
+            f"Execute now?\n\n{entry.command}",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        self.logger.info(
+            f"Executing cron task manually: {entry.command}"
+        )
+
+        success, output = self.cron_manager.run_cron_entry(
+            entry=entry,
+            session=self.active_session,
+            scope=self.active_scope,
+        )
+        if success:
+            QMessageBox.information(
+                self,
+                "Task Output",
+                output or "Command completed successfully.",
+            )
+        else:
+            QMessageBox.critical(
+                self,
+                "Task Failed",
+                output,
+            )

@@ -6,22 +6,23 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2026-12-04
  File: timerdeck/logic/systemd_manager.py
  Version: 1.0.0
  Description: Description of this module
 """
 
 from PythonTools.log_helpers import log_call
-from PythonTools.sessions import LocalSession
+from PythonTools.sessions import BaseSession
 
 from TaskScheduler import PROJECTNAME
+from ..models.scheduler_caps import ExecutionScope
 
 
 class SystemdManager:
     def __init__(self, logctx: dict | None = None):
         # Default scope is personal (user-level systemd)
-        self.active_scope = "personal"
+        self.active_scope: ExecutionScope | None = None
         self.logctx = logctx
         self.logfactory = None
         if logctx:
@@ -35,31 +36,30 @@ class SystemdManager:
             self.logger = logging.getLogger(f"{PROJECTNAME}.SYSTEMD")
             self.logger.addHandler(logging.NullHandler())
 
-    def set_scope(self, scope: str):
+    def set_scope(self, scope: ExecutionScope) -> ExecutionScope:
         """Set the active systemd scope."""
-        if scope not in ("personal", "system"):
-            scope = "system"
+        if scope.scope not in ("user", "system"):
+            scope.scope = "system"
 
         self.active_scope = scope
         return scope
 
-    def get_scope(self):
+    def get_scope(self) -> ExecutionScope | None:
         """Return the current systemd scope."""
         return self.active_scope
 
     # Placeholder for future systemd timer loading
     @log_call
-    def load_timers(self, user, scope, ssh_manager=None):
-        session = ssh_manager.session if ssh_manager else LocalSession()
+    def load_timers(self, session: BaseSession, scope: ExecutionScope):
 
         # user=True means use --user
-        if user:
+        if scope.scope == "user":
             cmd = "systemctl --user list-timers --all"
         else:
             cmd = "systemctl list-timers --all"
 
-        output = session.run(cmd)
-        return self._parse_timers(output.msg)
+        result = session.run_command(cmd)
+        return self._parse_timers(result.stdout)
 
     @log_call
     def _parse_timers(self, output: str):

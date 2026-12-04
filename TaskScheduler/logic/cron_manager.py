@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-02
+ Modified: 2026-12-04
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -24,6 +24,7 @@ from PythonTools.gui.logger_mixin import LoggerMixin
 from TaskScheduler import PROJECTNAME
 
 from ..cron import CronEntry
+from ..models import ExecutionScope
 from ..environment import EnvironmentVariable
 
 
@@ -449,8 +450,7 @@ class CronManager(LoggerMixin):
         )
     def save_crontab(
         self,
-        scope: str,
-        user: str,
+        scope: ExecutionScope,
         cron_rows: list[CronEntry],
         environment_rows: list[EnvironmentVariable],
         session,
@@ -463,15 +463,13 @@ class CronManager(LoggerMixin):
         #
         # Load current live crontab
         #
-        if scope == "user":
+        if scope.scope == "user":
 
             current_rows, current_env = (
                 self.load_user_cron(
-                    user=user,
+                    user=scope.user,
                     session=session,
-                    needs_sudo=(
-                        user != getpass.getuser()
-                    ),
+                    needs_sudo=scope.needs_sudo
                 )
             )
 
@@ -495,7 +493,7 @@ class CronManager(LoggerMixin):
         # Archive current state
         #
         self._archive_crontab(
-            user=user,
+            user=scope.user,
             lines=archive_lines,
         )
 
@@ -615,3 +613,41 @@ class CronManager(LoggerMixin):
                 False,
                 str(exc),
             )                
+    def run_cron_entry(
+        self,
+        entry: CronEntry,
+        session,
+        scope: ExecutionScope,
+    ) -> tuple[bool, str]:
+
+        if not entry.command.strip():
+            return False, "Cron entry has no command."
+
+        self.logger.info(
+            f"Executing cron entry: {entry.command}"
+        )
+
+        try:
+            result = session.run_command(
+                entry.command,
+                use_sudo=scope.needs_sudo,
+            )
+
+            output = (
+                result.stdout
+                if result.stdout
+                else result.stderr
+            )
+
+            return (
+                result.returncode == 0,
+                output,
+            )
+
+        except Exception as exc:
+            self.logger.error(
+                f"Failed to execute cron entry: {exc}"
+            )
+
+            return False, str(exc)
+    

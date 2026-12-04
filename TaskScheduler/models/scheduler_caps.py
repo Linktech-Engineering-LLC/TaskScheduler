@@ -6,12 +6,21 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-08
- Modified: 2026-11-17
+ Modified: 2026-12-04
  File: TaskScheduler/models/scheduler_caps.py
  Version: 1.0.0
  Description: Description of this module
 """
 
+from dataclasses import dataclass
+
+
+@dataclass
+class ExecutionScope:
+    scope: str
+    user: str
+    host: str
+    needs_sudo: bool
 
 class SchedulerCapabilities:
     def __init__(self, env, distro, features):
