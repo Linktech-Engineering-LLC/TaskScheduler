@@ -11,3 +11,9 @@
  Version: 1.0.0
  Description: Description of this module
 """
+
+from .archive_browser_dialog import ArchiveBrowserDialog
+
+__all__ = [
+    "ArchiveBrowserDialog"
+]

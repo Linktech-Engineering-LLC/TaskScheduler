@@ -19,7 +19,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=9.0",
+    "pytest-qt",
     "mypy>=1.0",
+    "ruff",
 ]
 
 [project.scripts]

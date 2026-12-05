@@ -323,16 +323,16 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             tasks=self.cron_rows,
             variables=self.environment_rows,
         )
-        self.update_cron_archive_button()
+        self.update_cron_previous_button()
         
         self.cron_view_selection()
         self.stack.setCurrentIndex(self.VIEW_CRON)
         self.active_editor = "cron"
-    def update_cron_archive_button(self):
+    def update_cron_previous_button(self):
         backup_root = self.config.get("paths", {}).get("backups")
 
         if not backup_root:
-            self.cron_view.btn_archive.setEnabled(False)
+            self.cron_view.btn_previous.setEnabled(False)
             return
 
         archive_dir = Path(os.path.expanduser(backup_root)) / f"cron_{self.active_scope.user}"
@@ -343,7 +343,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             and any(f.is_file() for f in archive_dir.iterdir())
         )
 
-        self.cron_view.btn_archive.setEnabled(has_archives)
+        self.cron_view.btn_previous.setEnabled(has_archives)
             
     # ============================================================
     # Dashboard Refresh
@@ -528,10 +528,19 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             return
 
         entry = self.cron_view.cron_rows[row]
+
+        message = f"Execute now?\n\n{entry.command}"
+
+        if not entry.enabled:
+            message = (
+                "WARNING: This cron entry is disabled.\n\n"
+                f"{message}"
+            )
+
         reply = QMessageBox.question(
             self,
             "Run Task",
-            f"Execute now?\n\n{entry.command}",
+            message,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )

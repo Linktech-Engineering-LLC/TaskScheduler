@@ -5,10 +5,10 @@ Operator‑grade GUI for managing systemd timers, cron jobs, environment variabl
 **Maintainer:** Leon McClatchey, Linktech Engineering LLC  
 **License:** MIT (source) · Proprietary (binaries, if distributed)  
 **Requires:** Python 3.12+  
-**Version:** 0.2.0 (In Development)  
+**Version:** 0.0.3 (In Development)  
 **Packaging:** AppImage · Flatpak · DEB · RPM · TGZ · ZIP (planned)  
-**PythonTools:** 0.2.0 (integration planned)  
-**Last Updated:** 2026‑09‑26  
+**PythonTools:** 0.2.0 Integrated 
+**Last Updated:** 2026‑12‑04  
 
 ![Linktech Engineering Tools](https://img.shields.io/badge/Linktech%20Engineering-Tools%20Suite-0A66C2)
 ![Status: Under Construction](https://img.shields.io/badge/Status-Under_Construction-orange?style=for-the-badge)
@@ -16,7 +16,7 @@ Operator‑grade GUI for managing systemd timers, cron jobs, environment variabl
 ![Python Version](https://img.shields.io/badge/python-3.12%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-lightgrey)
-![Last Commit](https://img.shields.io/github/last-commit/Linktech-Engineering-LLC/TimerDeck)
+![Last Commit](https://img.shields.io/github/last-commit/Linktech-Engineering-LLC/TaskScheduler)
 
 ---
 
@@ -115,6 +115,14 @@ All configuration files are validated at startup using JSON Schema Draft‑2020�
 ## 4. Features
 TaskScheduler provides:
 
+### Archive Management
+
+* Automatic crontab archiving
+* Archive retention policies
+* Change-based archive creation
+* Archive browsing
+* Archive restoration
+
 ### Unified Dashboard
 * systemd timers
 * cron jobs
@@ -178,19 +186,23 @@ Privilege escalation is deterministic and explicit.
 ---
 
 ## 7. Development
-### Requirements
+### Development Requirements
+
 * Python 3.12+
 * PySide6
+* pytest
+* pytest-qt
+* mypy
 * Access to systemctl, journalctl, crontab
 
 ### Running
 ```bash
-python -m timerdeck
+python -m TaskScheduler
 ```
 
 ### Project Structure
 ```Code
-timerdeck/
+TaskScheduler/
  ├─ ui/
  ├─ core/
  ├─ data/
@@ -277,7 +289,10 @@ Part of the broader Linktech tooling ecosystem.
 A structured documentation index helps operators, contributors, and maintainers navigate TaskScheduler’s architecture and behavior.
 
 ### UI Documentation
-* [Menus.md](docs/ui/Menus.md)
+
+* [ArchiveBrowser.md](docs/ui/ArchiveBrowser.md)
+  Archive navigation, restoration workflow, archive metadata display,
+  newer/older navigation rules, and installation workflow.* [Menus.md](docs/ui/Menus.md)
   Tasks menu, View menu, Help menu, and operator‑grade navigation rules.
 * [Sidebar.md](docs/ui/Sidebar.md)
   Scope selector, user selection, password rules, remote mode, host selection, and frame‑based visibility logic.
@@ -316,7 +331,7 @@ A structured documentation index helps operators, contributors, and maintainers 
 * [Structure.md](docs/dev/Structure.md)
   Project layout, module boundaries, UI/core/data separation.
 * [Testing.md](docs/dev/Testing.md)
-  Unit test structure, deterministic test rules, mock environments.
+  Unit testing, pytest, pytest-qt, GUI testing, and testing invariants.
 * [Packaging.md](docs/dev/Packaging.md)
   Packaging plans: AppImage, Flatpak, DEB, RPM, TGZ, ZIP.
 
