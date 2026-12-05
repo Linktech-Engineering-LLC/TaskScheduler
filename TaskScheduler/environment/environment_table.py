@@ -12,7 +12,7 @@
  Description: Environment Variable Table Widget
 """
 
-from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QAbstractItemView
+from PySide6.QtWidgets import QAbstractItemView, QTableWidget, QTableWidgetItem
 from PythonTools.gui import QtLoggerMixin
 
 from TaskScheduler import PROJECTNAME

@@ -16,13 +16,15 @@
 from datetime import datetime
 from pathlib import Path
 
+from PythonTools.filesystems import (
+    ArchiveEntry,
+)
+
 from TaskScheduler.ui.archive_browser_dialog import (
     ArchiveBrowserDialog,
 )
 
-from PythonTools.filesystems import (
-    ArchiveEntry,
-)
+
 class FakeArchiveManager:
 
     def load_archive(

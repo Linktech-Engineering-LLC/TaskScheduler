@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-12-04
+ Modified: 2026-12-05
  File: TaskScheduler/ui/cron/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View
@@ -22,8 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..environment import EnvironmentTableWidget, EnvironmentVariableEditor, EnvironmentVariable
-from . import CronJobEditor, CronTableWidget, CronEntry
+from ..environment import EnvironmentTableWidget, EnvironmentVariable, EnvironmentVariableEditor
+from . import CronEntry, CronJobEditor, CronTableWidget
 
 
 class CronView(QWidget):

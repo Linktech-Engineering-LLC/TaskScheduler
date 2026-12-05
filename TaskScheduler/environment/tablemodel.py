@@ -15,8 +15,9 @@
 from __future__ import annotations
 
 from typing import ClassVar
+
 from PySide6.QtCore import (
-    QAbstractTableModel,    
+    QAbstractTableModel,
     QModelIndex,
     QPersistentModelIndex,
     Qt,

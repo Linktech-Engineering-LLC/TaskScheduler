@@ -13,10 +13,10 @@
 """
 
 from .environment_vm import EnvironmentViewModel
-from .scheduler_caps import SchedulerCapabilities, ExecutionScope
+from .scheduler_caps import ExecutionScope, SchedulerCapabilities
 
 __all__ = [
-    "EnvironmentViewModel", 
-    "SchedulerCapabilities", 
-    "ExecutionScope"
+    "EnvironmentViewModel",
+    "ExecutionScope",
+    "SchedulerCapabilities"
 ]

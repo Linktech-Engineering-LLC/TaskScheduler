@@ -59,7 +59,7 @@ jobs:
 
       - name: Install TaskScheduler
         run: |
-          python3 -m pip install -e .
+          python3 -m pip install -e ".[dev]"
       - name: Verify PythonTools
         run: |
           python3 -c "import PythonTools; print('PythonTools OK')"
@@ -79,6 +79,7 @@ jobs:
           echo "===== Pytest ====="
           which pytest || true
           pytest --version || true
+          python3 -m pip show pytest-qt || true
 
           echo "===== Installed Packages ====="
           python3 -m pip list || true
@@ -90,7 +91,10 @@ jobs:
           import inspect
           print(inspect.getfile(PythonTools.gui))
           EOF
-
+      - name: Verify pytest-qt
+        run: |
+          python3 -c "import pytestqt; print('pytest-qt OK')"
+          
       - name: Pytest
         if: ${{ hashFiles('tests/**/*.py') != '' }}
         continue-on-error: true

@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-04
+ Modified: 2026-12-05
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from PythonTools.gui import QtLoggerMixin, center_on_active_monitor
-from PythonTools.sessions import LocalSession, BaseSession
+from PythonTools.sessions import BaseSession, LocalSession
 
 from TaskScheduler import PROJECTNAME, VERSION
 

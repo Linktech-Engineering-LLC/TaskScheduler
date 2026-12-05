@@ -147,7 +147,7 @@ class CronJobEditor(QDialog):
         for i, label in enumerate(field.labels):
             btn = QPushButton(str(label))
             cron_value = field.values[i]
-            setattr(btn, "cron_value", cron_value)
+            btn.cron_value = cron_value
             btn.setCheckable(True)
             if field.expanding:
                 btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -172,7 +172,7 @@ class CronJobEditor(QDialog):
 
         set_all.clicked.connect(_check_all)
 
-        setattr(group, "buttons", buttons)
+        group.buttons = buttons
         return group
 
     def _make_months_group(self):
@@ -221,7 +221,7 @@ class CronJobEditor(QDialog):
             return
 
         for btn in self.minutes_group.minute_grid.buttons:
-            value = int(getattr(btn, "cron_value"))
+            value = int(btn.cron_value)
             btn.setChecked(preset.applies(value))
 
     def set_cron_entry(self, entry):
@@ -238,7 +238,7 @@ class CronJobEditor(QDialog):
         # --- Months ---
         for btn in getattr(self.months_group, "buttons", []):
             btn.setChecked(
-                entry.month == "*" or getattr(btn, "cron_value") in entry.month.split(",")
+                entry.month == "*" or btn.cron_value in entry.month.split(",")
             )
 
         # --- Days of Month ---
@@ -247,21 +247,21 @@ class CronJobEditor(QDialog):
 
         # --- Days of Week ---
         for btn in getattr(self.weekdays_group.buttons, "buttons", []):
-            btn.setChecked(entry.dow == "*" or getattr(btn, "cron_value") in entry.dow.split(","))
+            btn.setChecked(entry.dow == "*" or btn.cron_value in entry.dow.split(","))
 
         # --- Hours ---
         for btn in getattr(self.hours_group.buttons, "buttons", []):
-            btn.setChecked(entry.hour == "*" or getattr(btn, "cron_value") in entry.hour.split(","))
+            btn.setChecked(entry.hour == "*" or btn.cron_value in entry.hour.split(","))
 
         # --- Minutes ---
         minute_buttons = getattr(self.minutes_group.minute_grid.buttons, "buttons", [])
         for btn in minute_buttons:
             btn.setChecked(
-                entry.minute == "*" or getattr(btn, "cron_value") in entry.minute.split(",")
+                entry.minute == "*" or btn.cron_value in entry.minute.split(",")
             )
 
     def _selected_values(self, buttons):
-        values = [getattr(btn, "cron_value") for btn in buttons if btn.isChecked()]
+        values = [btn.cron_value for btn in buttons if btn.isChecked()]
 
         if len(values) == len(buttons):
             return "*"

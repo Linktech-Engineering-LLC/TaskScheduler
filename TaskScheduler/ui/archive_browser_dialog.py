@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QVBoxLayout,
 )
-
 from PythonTools.filesystems import (
     ArchiveEntry,
     ArchiveManager,

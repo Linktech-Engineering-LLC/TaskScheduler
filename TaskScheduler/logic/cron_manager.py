@@ -24,8 +24,8 @@ from PythonTools.gui.logger_mixin import LoggerMixin
 from TaskScheduler import PROJECTNAME
 
 from ..cron import CronEntry
-from ..models import ExecutionScope
 from ..environment import EnvironmentVariable
+from ..models import ExecutionScope
 
 
 class CronManager(LoggerMixin):

@@ -16,6 +16,7 @@ from PythonTools.log_helpers import log_call
 from PythonTools.sessions import BaseSession
 
 from TaskScheduler import PROJECTNAME
+
 from ..models.scheduler_caps import ExecutionScope
 
 

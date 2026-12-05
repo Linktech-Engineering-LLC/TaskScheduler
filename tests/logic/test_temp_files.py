@@ -13,6 +13,7 @@
 """
 from unittest.mock import MagicMock
 
+
 def test_write_empty_crontab(
     cron_manager,
 ):
