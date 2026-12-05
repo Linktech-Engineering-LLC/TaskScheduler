@@ -115,6 +115,8 @@ jobs:
       - name: Pytest
         if: ${{ hashFiles('tests/**/*.py') != '' }}
         continue-on-error: true
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: |
           pytest -v
 
