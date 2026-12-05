@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-04
+ Modified: 2026-12-05
  File: timerdeck/logic/systemd_manager.py
  Version: 1.0.0
  Description: Description of this module

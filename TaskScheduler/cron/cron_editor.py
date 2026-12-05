@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-28
- Modified: 2026-12-03
+ Modified: 2026-12-05
  File: taskscheduler/cron_editor.py
  Version: 1.0.0
  Description: Description of this module
@@ -39,8 +39,27 @@ from .cron_entry import (
     CronEntry,
     CronField,
 )
+class CronButtonGroup(QGroupBox):
 
+    def __init__(
+        self,
+        title: str = "",
+        parent=None,
+    ):
+        super().__init__(title, parent)
 
+        self.buttons: list[QPushButton] = []
+class MinuteGroup(QGroupBox):
+
+    def __init__(
+        self,
+        title: str = "Minutes",
+        parent=None,
+    ):
+        super().__init__(title, parent)
+
+        self.minute_grid: CronButtonGroup
+        self.minute_preset: QComboBox
 class CronJobEditor(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -88,9 +107,9 @@ class CronJobEditor(QDialog):
         middle = QGridLayout()
 
         # Left Column
-        self.months_group = self._make_months_group()
-        self.days_group = self._make_days_group()
-        self.weekdays_group = self._make_weekdays_group()
+        self.months_group: CronButtonGroup = self._make_months_group()
+        self.days_group: CronButtonGroup = self._make_days_group()
+        self.weekdays_group: CronButtonGroup = self._make_weekdays_group()
 
         middle.addWidget(self.months_group, 0, 0)
         middle.addWidget(self.days_group, 1, 0)
@@ -102,8 +121,8 @@ class CronJobEditor(QDialog):
         time_group = QGroupBox("Time")
         time_layout = QVBoxLayout(time_group)
 
-        self.hours_group = self._make_hours_group()
-        self.minutes_group = self._make_minutes_group()
+        self.hours_group: CronButtonGroup = self._make_hours_group()
+        self.minutes_group: MinuteGroup = self._make_minutes_group()
 
         time_layout.addWidget(self.hours_group)
         time_layout.addWidget(self.minutes_group)
@@ -134,62 +153,91 @@ class CronJobEditor(QDialog):
         self.update_controls()
 
     # Helper methods for compact grids
-    def _make_grid_group(self, field: CronField, show_title: bool = True):
-        group: QWidget = (
-            QGroupBox(field.name)
+    def _make_grid_group(
+        self,
+        field: CronField,
+        show_title: bool = True,
+    ) -> CronButtonGroup:
+
+        group = (
+            CronButtonGroup(field.name)
             if show_title
-            else QWidget()
+            else CronButtonGroup()
         )
 
         layout = QGridLayout(group)
-        buttons = []
+
+        buttons: list[QPushButton] = []
 
         for i, label in enumerate(field.labels):
+
             btn = QPushButton(str(label))
-            cron_value = field.values[i]
-            btn.cron_value = cron_value
+
+            btn.setProperty(
+                "cron_value",
+                field.values[i],
+            )
+
             btn.setCheckable(True)
+
             if field.expanding:
-                btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                btn.setSizePolicy(
+                    QSizePolicy.Policy.Expanding,
+                    QSizePolicy.Policy.Fixed,
+                )
+
             elif field.button_width:
-                btn.setFixedWidth(field.button_width)
-            btn.setFixedHeight(field.button_height)
-            btn.setToolTip(f"Cron Value: {cron_value}")
-            layout.addWidget(btn, i // field.columns, i % field.columns)
+                btn.setFixedWidth(
+                    field.button_width
+                )
+
+            btn.setFixedHeight(
+                field.button_height
+            )
+
+            layout.addWidget(
+                btn,
+                i // field.columns,
+                i % field.columns,
+            )
+
             buttons.append(btn)
 
         set_all = QPushButton("Set All")
-        set_all.setToolTip("Click to set all in group")
-        set_all.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        layout.addWidget(
-            set_all, (len(field.labels) // field.columns) + 1, 0, 1, field.columns
-        )
 
-        layout.setRowStretch((len(field.labels) // field.columns) + 2, 1)
         def _check_all() -> None:
-            for b in buttons:
-                b.setChecked(True)
+            for button in buttons:
+                button.setChecked(True)
 
         set_all.clicked.connect(_check_all)
 
+        layout.addWidget(
+            set_all,
+            (len(field.labels) // field.columns) + 1,
+            0,
+            1,
+            field.columns,
+        )
+
         group.buttons = buttons
+
         return group
 
-    def _make_months_group(self):
+    def _make_months_group(self) -> CronButtonGroup:
         group = self._make_grid_group(MONTHS)
         return group
 
-    def _make_days_group(self):
+    def _make_days_group(self) -> CronButtonGroup:
         return self._make_grid_group(DAYS)
 
-    def _make_weekdays_group(self):
+    def _make_weekdays_group(self) -> CronButtonGroup:
         return self._make_grid_group(WEEKDAYS)
 
-    def _make_hours_group(self):
+    def _make_hours_group(self) -> CronButtonGroup:
         return self._make_grid_group(HOURS)
 
-    def _make_minutes_group(self):
-        group = QGroupBox("Minutes")
+    def _make_minutes_group(self) -> MinuteGroup:
+        group = MinuteGroup()
         layout = QVBoxLayout(group)
 
         grid = self._make_grid_group(MINUTES, show_title=False)
@@ -221,10 +269,14 @@ class CronJobEditor(QDialog):
             return
 
         for btn in self.minutes_group.minute_grid.buttons:
-            value = int(btn.cron_value)
+            value = int(btn.property("cron_value"))
             btn.setChecked(preset.applies(value))
 
-    def set_cron_entry(self, entry):
+    def set_cron_entry(
+        self,
+        entry: CronEntry,
+    ) -> None:
+    
         self.entry = entry
         # Command + comment
         self.command_edit.setText(entry.command)
@@ -236,33 +288,42 @@ class CronJobEditor(QDialog):
         self.boot_box.setChecked(entry.boot)
 
         # --- Months ---
-        for btn in getattr(self.months_group, "buttons", []):
+        for btn in self.months_group.buttons:
             btn.setChecked(
-                entry.month == "*" or btn.cron_value in entry.month.split(",")
+                entry.month == "*" or str(btn.property("cron_value")) in entry.month.split(",")
             )
 
         # --- Days of Month ---
-        for btn in getattr(self.days_group.buttons, "buttons", []):
+        for btn in self.days_group.buttons:
             btn.setChecked(entry.dom == "*" or btn.text() in entry.dom.split(","))
 
         # --- Days of Week ---
-        for btn in getattr(self.weekdays_group.buttons, "buttons", []):
-            btn.setChecked(entry.dow == "*" or btn.cron_value in entry.dow.split(","))
+        for btn in self.weekdays_group.buttons:
+            btn.setChecked(entry.dow == "*" or str(btn.property("cron_value")) in entry.dow.split(","))
 
         # --- Hours ---
-        for btn in getattr(self.hours_group.buttons, "buttons", []):
-            btn.setChecked(entry.hour == "*" or btn.cron_value in entry.hour.split(","))
+        for btn in self.hours_group.buttons:
+            btn.setChecked(entry.hour == "*" or str(btn.property("cron_value")) in entry.hour.split(","))
 
         # --- Minutes ---
-        minute_buttons = getattr(self.minutes_group.minute_grid.buttons, "buttons", [])
+        minute_buttons = (
+            self.minutes_group.minute_grid.buttons
+        )
         for btn in minute_buttons:
             btn.setChecked(
-                entry.minute == "*" or btn.cron_value in entry.minute.split(",")
+                entry.minute == "*" or str(btn.property("cron_value")) in entry.minute.split(",")
             )
 
-    def _selected_values(self, buttons):
-        values = [btn.cron_value for btn in buttons if btn.isChecked()]
-
+    def _selected_values(
+        self,
+        buttons: list[QPushButton],
+    ) -> str:
+    
+        values = [
+            str(btn.property("cron_value"))
+            for btn in buttons
+            if btn.isChecked()
+        ]
         if len(values) == len(buttons):
             return "*"
 

@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-30
- Modified: 2026-12-03
+ Modified: 2026-12-05
  File: taskscheduler/environment/tablemodel.py
  Version: 1.0.0
  Description: Description of this module
