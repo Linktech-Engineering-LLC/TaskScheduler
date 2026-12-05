@@ -250,7 +250,7 @@ class CronJobEditor(QDialog):
         for index, preset in enumerate(PRESETS):
             combo.addItem(preset.name, preset)
 
-            combo.setItemData(index, preset.tooltip, Qt.ToolTipRole)
+            combo.setItemData(index, preset.tooltip, Qt.ItemDataRole.ToolTipRole)
         combo.setToolTip("Quickly select common minute intervals")
 
         layout.addWidget(combo)
