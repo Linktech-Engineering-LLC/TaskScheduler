@@ -95,6 +95,23 @@ jobs:
         run: |
           python3 -c "import pytestqt; print('pytest-qt OK')"
 
+      - name: Qt Diagnostics
+        continue-on-error: true
+        env:
+          QT_DEBUG_PLUGINS: 1
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          print("DISPLAY =", os.environ.get("DISPLAY"))
+          print("QT_QPA_PLATFORM =", os.environ.get("QT_QPA_PLATFORM"))
+
+          from PySide6.QtWidgets import QApplication
+
+          app = QApplication([])
+          print("QApplication OK")
+          EOF
       - name: Pytest
         if: ${{ hashFiles('tests/**/*.py') != '' }}
         continue-on-error: true
