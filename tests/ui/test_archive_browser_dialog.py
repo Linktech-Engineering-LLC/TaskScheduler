@@ -135,7 +135,7 @@ def test_older_stops_at_end(
 
     assert dialog._archive_index == 1
     
-def test_install_selects_archive(
+def test_select_selects_archive(
     qtbot,
 ):
 
@@ -146,7 +146,7 @@ def test_install_selects_archive(
         archives=[archive],
     )
 
-    dialog._install_selected()
+    dialog._select_selected()
 
     assert (
         dialog.selected_archive
