@@ -6,15 +6,13 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-05
+ Modified: 2026-12-06
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
 """
 
 import getpass
-import os
-from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
@@ -27,7 +25,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QWidget,
 )
-from PythonTools.gui import QtLoggerMixin, center_on_active_monitor
+from PythonTools.gui import QtLoggerMixin, center_on_active_monitor, ArchiveBrowserDialog
 from PythonTools.sessions import BaseSession, LocalSession
 
 from TaskScheduler import PROJECTNAME, VERSION
@@ -266,6 +264,9 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_view.reloadRequested.connect(self.load_cron)
         self.cron_view.saveRequested.connect(self.save_cron_jobs)
         self.cron_view.runRequested.connect(self.run_selected_cron_job)
+        self.cron_view.previousRequested.connect(
+            self.load_previous_crontab
+        )
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
         self.act_view_env.triggered.connect(lambda: self.show_view("env"))
@@ -329,22 +330,64 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.stack.setCurrentIndex(self.VIEW_CRON)
         self.active_editor = "cron"
     def update_cron_previous_button(self):
-        backup_root = self.config.get("paths", {}).get("backups")
 
-        if not backup_root:
-            self.cron_view.btn_previous.setEnabled(False)
-            return
-
-        archive_dir = Path(os.path.expanduser(backup_root)) / f"cron_{self.active_scope.user}"
-
-        has_archives = (
-            archive_dir.exists()
-            and archive_dir.is_dir()
-            and any(f.is_file() for f in archive_dir.iterdir())
+        archives = self.cron_manager.get_archives(
+            self.active_scope.user
         )
 
-        self.cron_view.btn_previous.setEnabled(has_archives)
-            
+        self.cron_view.btn_previous.setEnabled(
+            len(archives) > 0
+        )
+    def load_previous_crontab(self):
+
+        archives = self.cron_manager.get_archives(
+            self.active_scope.user
+        )
+
+        if not archives:
+
+            QMessageBox.information(
+                self,
+                "Previous Crontabs",
+                "No archived crontabs were found."
+            )
+
+            return
+
+        dialog = ArchiveBrowserDialog(
+            archive_manager=self.cron_manager.archive_manager,
+            archives=archives,
+            parent=self,
+        )
+
+        if not dialog.exec():
+            return
+
+        archive = dialog.selected_archive
+
+        if archive is None:
+            return
+
+        cron_rows, environment_rows = (
+            self.cron_manager.load_archive(
+                archive
+            )
+        )
+
+        self.cron_rows = cron_rows
+        self.environment_rows = environment_rows
+
+        self.cron_view.populate(
+            tasks=cron_rows,
+            variables=environment_rows,
+        )
+
+        self.cron_view.set_dirty(True)
+
+        self.statusBar().showMessage(
+            f"Loaded archive: {archive.filename}"
+        )
+                
     # ============================================================
     # Dashboard Refresh
     # ============================================================

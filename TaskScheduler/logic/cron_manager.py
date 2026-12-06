@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-05
+ Modified: 2026-12-06
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -18,8 +18,9 @@ import shlex
 import tempfile
 from pathlib import Path
 
-from PythonTools.filesystems import ArchiveManager
-from PythonTools.gui.logger_mixin import LoggerMixin
+from PythonTools.filesystems import ArchiveManager, ArchiveEntry
+from PythonTools.gui import LoggerMixin
+from PythonTools.sessions import BaseSession
 
 from TaskScheduler import PROJECTNAME
 
@@ -319,7 +320,7 @@ class CronManager(LoggerMixin):
         return cron_entries, environment_variables
     def install_crontab(
         self,
-        session,
+        session: BaseSession,
         crontab_file: str,
     ) -> tuple[bool, str]:
 
@@ -327,9 +328,8 @@ class CronManager(LoggerMixin):
             f"Installing crontab from "
             f"{crontab_file}"
         )
-        result = session.run(
-            f"crontab "
-            f"{shlex.quote(crontab_file)}"
+        result = session.run_command(
+            f"crontab {shlex.quote(crontab_file)}"
         )
 
         if result.returncode != 0:
@@ -355,7 +355,7 @@ class CronManager(LoggerMixin):
     def load_user_cron(
         self,
         user: str,
-        session,
+        session: BaseSession,
         needs_sudo: bool = False,
     ) -> tuple[
         list[CronEntry],
@@ -383,7 +383,7 @@ class CronManager(LoggerMixin):
                 f"{fname} command = {cmd}"
             )
 
-        output = session.run(
+        output = session.run_command(
             cmd,
             use_sudo=needs_sudo,
         )
@@ -393,12 +393,7 @@ class CronManager(LoggerMixin):
         #
         if output.returncode != 0:
 
-            stderr = (
-                output.stderr
-                or output.err
-                or ""
-            ).lower()
-
+            stderr = (output.stderr or "").lower()
             if "no crontab for" in stderr:
 
                 self.logger.info(
@@ -418,7 +413,7 @@ class CronManager(LoggerMixin):
 
         cron_entries, environment_variables = (
             self._parse_cron(
-                output.msg
+                output.stdout
             )
         )
 
@@ -453,7 +448,7 @@ class CronManager(LoggerMixin):
         scope: ExecutionScope,
         cron_rows: list[CronEntry],
         environment_rows: list[EnvironmentVariable],
-        session,
+        session: BaseSession,
     ) -> tuple[bool, str]:
         """
         Archive the current crontab and install
@@ -616,7 +611,7 @@ class CronManager(LoggerMixin):
     def run_cron_entry(
         self,
         entry: CronEntry,
-        session,
+        session: BaseSession,
         scope: ExecutionScope,
     ) -> tuple[bool, str]:
 
@@ -650,4 +645,41 @@ class CronManager(LoggerMixin):
             )
 
             return False, str(exc)
-    
+    def get_archives(
+        self,
+        user: str,
+    ) -> list:
+        """
+        Return available crontab archives for a user.
+        """
+
+        backup_root = self.paths.get(
+            "backups"
+        )
+
+        if not backup_root:
+            return []
+
+        return self.archive_manager.get_history(
+            archive_root=backup_root,
+            key=f"cron_{user}",
+        )
+    def load_archive(
+        self,
+        archive: ArchiveEntry,
+    ) -> tuple[
+        list[CronEntry],
+        list[EnvironmentVariable],
+    ]:
+        """
+        Load and parse a crontab archive.
+        """
+
+        lines = self.archive_manager.load_archive(
+            archive
+        )
+
+        return self._parse_cron(
+            "\n".join(lines)
+        )
+            

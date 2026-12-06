@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-12-05
+ Modified: 2026-12-06
  File: TaskScheduler/ui/cron/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View
@@ -61,7 +61,7 @@ class CronView(QWidget):
         self._wire_signals()
         self.update_environment_buttons()
         self.update_task_buttons()
-        self._set_dirty(self.cron_dirty)
+        self.set_dirty(self.cron_dirty)
     # ============================================================
     # UI Construction
     # ============================================================
@@ -212,7 +212,7 @@ class CronView(QWidget):
         )
         self.environment_table.setMinimumHeight(table_height)
         self.environment_table.setMaximumHeight(table_height)
-    def _set_dirty(self, dirty: bool):
+    def set_dirty(self, dirty: bool):
         self.cron_dirty = dirty
         self.btn_save.setEnabled(dirty)
         self.dirtyChanged.emit(dirty)
@@ -269,7 +269,7 @@ class CronView(QWidget):
             return
         variable.enabled = not variable.enabled
         self.populate(self.cron_rows, self.environment_rows)
-        self._set_dirty(True)
+        self.set_dirty(True)
         self.cron_view_selection()
 
     def cron_view_selection(self):
@@ -299,7 +299,7 @@ class CronView(QWidget):
             )
             self.populate(self.cron_rows, self.environment_rows)
             self._resize_environment_table()
-            self._set_dirty(True)
+            self.set_dirty(True)
         self.cron_view_selection()
 
     def edit_env_job(self):
@@ -320,7 +320,7 @@ class CronView(QWidget):
             )
             self.populate(self.cron_rows, self.environment_rows)
             self._resize_environment_table()
-            self._set_dirty(True)
+            self.set_dirty(True)
         self.cron_view_selection()
     def delete_env_job(self):
         row = self.environment_table.selected_row()
@@ -343,7 +343,7 @@ class CronView(QWidget):
         del self.environment_rows[row]
         self.populate(self.cron_rows, self.environment_rows)
         self._resize_environment_table()
-        self._set_dirty(True)
+        self.set_dirty(True)
         self.cron_view_selection()
     def toggle_env_job(self):
         variable = self.environment_table.selected_variable(
@@ -353,7 +353,7 @@ class CronView(QWidget):
             return
         variable.enabled = not variable.enabled
         self.populate(self.cron_rows, self.environment_rows)
-        self._set_dirty(True)
+        self.set_dirty(True)
         self.cron_view_selection()
     def on_cron_row_double_clicked(self, item):
         row = item.row()
@@ -369,7 +369,7 @@ class CronView(QWidget):
         self.environment_table.populate(self.environment_rows)
         self.cron_table.populate(self.cron_rows)
         self._resize_environment_table()
-        self._set_dirty(self.cron_dirty)
+        self.set_dirty(self.cron_dirty)
     def update_environment_buttons(self):
         selected = (
             self.environment_table.selected_row() >= 0
