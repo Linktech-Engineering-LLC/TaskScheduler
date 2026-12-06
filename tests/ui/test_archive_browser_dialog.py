@@ -20,7 +20,7 @@ from PythonTools.filesystems import (
     ArchiveEntry,
 )
 
-from TaskScheduler.ui.archive_browser_dialog import (
+from PythonTools.gui import (
     ArchiveBrowserDialog,
 )
 
