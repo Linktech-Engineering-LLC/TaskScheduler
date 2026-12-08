@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-06
+ Modified: 2026-12-08
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -18,7 +18,7 @@ import shlex
 import tempfile
 from pathlib import Path
 
-from PythonTools.filesystems import ArchiveManager, ArchiveEntry
+from PythonTools.filesystems import ArchiveEntry, ArchiveManager
 from PythonTools.gui import LoggerMixin
 from PythonTools.sessions import BaseSession
 

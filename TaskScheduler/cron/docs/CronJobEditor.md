@@ -280,5 +280,5 @@ Result:
 
 * [CronEntry.md](CronEntry.md)
 * [CronTableWidget.md](CronTableWidget.md)
-* [CronView.md](CronView.md)
+* [CronView.md](../../views/docs/CronView.md)
 * [CronManager.md](../../logic/docs/CronManager.md)

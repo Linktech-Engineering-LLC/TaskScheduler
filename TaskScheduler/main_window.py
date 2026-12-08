@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-06
+ Modified: 2026-12-08
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -18,19 +18,18 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDockWidget,
-    QLabel,
     QMainWindow,
     QMessageBox,
     QSplitter,
     QStackedWidget,
     QWidget,
 )
-from PythonTools.gui import QtLoggerMixin, center_on_active_monitor, ArchiveBrowserDialog
+from PythonTools.gui import ArchiveBrowserDialog, QtLoggerMixin, center_on_active_monitor
 from PythonTools.sessions import BaseSession, LocalSession
 
 from TaskScheduler import PROJECTNAME, VERSION
 
-from .cron import CronEntry, CronView
+from .cron import CronEntry
 from .environment import (
     EnvironmentController,
     EnvironmentMode,
@@ -41,13 +40,13 @@ from .helpers import distro
 from .logic import CronManager, EnvManager, HostManager, SystemdManager, UserManager
 from .models import ExecutionScope
 from .services import UserDiscoveryService
-from .systemd.gui.systemd_tasks_window import SystemdTasksWindow
 from .ui.widgets import (
     DashboardWidget,
     EnvironmentWidget,  # ⭐ You will need this widget
     SidebarWidget,
     icon,
 )
+from .views import CronView, SystemdView
 
 
 class MainWindow(QMainWindow, QtLoggerMixin):
@@ -183,11 +182,14 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.stack.addWidget(self.dashboard)
 
         # Systemd placeholder
-        self.systemd_placeholder = QLabel(
-            "Systemd Tasks\n\nSystemd task management will appear here."
+        self.systemd_view = SystemdView(
+            config=self.config,
+            logctx=self.logctx,
         )
-        self.systemd_placeholder.setAlignment(Qt.AlignCenter)
-        self.stack.addWidget(self.systemd_placeholder)
+
+        self.stack.addWidget(
+            self.systemd_view
+        )
 
         # Cron Table
         self.cron_view = CronView(
@@ -293,8 +295,12 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 self.stack.setCurrentIndex(self.VIEW_DASHBOARD)
 
             case "systemd":
-                self.open_systemd_tasks()
+                self.stack.setCurrentIndex(
+                    self.VIEW_SYSTEMD
+                )
 
+                self.active_editor = "systemd"
+    
             case "cron":
                 self.load_cron()
 
@@ -481,16 +487,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.environment_dirty = False
         self.logger.info("refresh_env_vars() placeholder")
 
-    # ============================================================
-    # Systemd View
-    # ============================================================
-    def open_systemd_tasks(self):
-        if not hasattr(self, "systemd_window"):
-            self.systemd_window = SystemdTasksWindow(parent=self, logctx=self.logctx)
-            self.stack.addWidget(self.systemd_window)
-
-        self.stack.setCurrentWidget(self.systemd_window)
-        self.active_editor = "systemd"
 
     # ============================================================
     # Misc

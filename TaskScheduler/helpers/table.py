@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-11
- Modified: 2026-11-17
+ Modified: 2026-12-08
  File: TaskScheduler/helpers/table.py
  Version: 1.0.0
  Description: Description of this module
@@ -16,6 +16,10 @@ from PySide6.QtWidgets import QAbstractItemView
 
 
 def apply_cron_table_structure(table, cfg):
+    columns = cfg.get("columns", ["Schedule", "Command", "Status", "Comment"])
+    table.setColumnCount(len(columns))
+    table.setHorizontalHeaderLabels(columns)
+def table_structure(table, cfg):
     columns = cfg.get("columns", ["Schedule", "Command", "Status", "Comment"])
     table.setColumnCount(len(columns))
     table.setHorizontalHeaderLabels(columns)

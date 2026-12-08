@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-22
+ Modified: 2026-12-08
  File: taskscheduler/ui/widgets/cron_table.py
  Version: 1.0.0
  Description: Description of this module

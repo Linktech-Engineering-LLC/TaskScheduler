@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-28
- Modified: 2026-12-05
+ Modified: 2026-12-08
  File: taskscheduler/cron_editor.py
  Version: 1.0.0
  Description: Description of this module
@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
-    QWidget,
 )
 
 from .cron_entry import (
@@ -39,6 +38,8 @@ from .cron_entry import (
     CronEntry,
     CronField,
 )
+
+
 class CronButtonGroup(QGroupBox):
 
     def __init__(

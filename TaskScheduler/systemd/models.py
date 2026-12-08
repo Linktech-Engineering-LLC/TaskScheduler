@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-04
+ Modified: 2026-12-08
  File: taskscheduler/systemd/system_entry.py
  Version: 1.0.0
  Description: Description of this module
@@ -31,7 +31,6 @@ class ParsedUnitSection:
     entries: dict[str, list[str]]  # key → list of values
     comments_before: list[str]  # comments before section
     comments_inline: dict[str, list[str]]  # key → comments near that key
-
 
 @dataclass
 class ParsedUnitFile:
@@ -124,6 +123,25 @@ class SystemdTask:
     def command(self) -> list[str]:
         return self.service.exec_start
 
+    @property
+    def enabled(self) -> bool:
+        return self.schedule.unit_state == "enabled"
+
+    @property
+    def active(self) -> bool:
+        return self.schedule.load_state == "active"
+    @property
+    def schedule_string(self) -> str:
+        return ", ".join(self.timer.on_calendar)
+
+    @property
+    def status(self) -> str:
+        if self.enabled and self.active:
+            return "enabled"
+        if not self.enabled:
+            return "disabled"
+        return "inactive"
+
 
 def build_schedule_descriptor(
     merged_timer: ParsedUnitSection,
@@ -170,3 +188,4 @@ def build_schedule_descriptor(
         timer_section_comments=merged_timer.comments_before,
         schedule_comments=merged_timer.comments_inline,
     )
+

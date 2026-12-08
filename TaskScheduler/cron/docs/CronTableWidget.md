@@ -287,5 +287,5 @@ Comment    Startup Task
 
 * [CronEntry.md](CronEntry.md)
 * [CronJobEditor.md](CronJobEditor.md)
-* [CronView.md](CronView.md)
+* [CronView.md](../../views/docs/CronView.md)
 * [CronManager.md](../../logic/docs/CronManager.md)

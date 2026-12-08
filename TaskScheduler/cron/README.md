@@ -245,7 +245,7 @@ Planned enhancements include:
 * [CronEntry.md](docs/CronEntry.md)
 * [CronEditor.md](docs/CronJobEditor.md)
 * [CronTable.md](docs/CronTableWidget.md)
-* [CronView.md](docs/CronView.md)
+* [CronView.md](../views/docs/CronView.md)
 
 ### 10.2 Related Documents
 

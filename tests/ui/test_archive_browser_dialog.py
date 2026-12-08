@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-05
- Modified: 2026-12-05
+ Modified: 2026-12-08
  File: tests/ui/test_archive_browser_dialog.py
  Version: 1.0.0
  Description: Description of this module
@@ -19,7 +19,6 @@ from pathlib import Path
 from PythonTools.filesystems import (
     ArchiveEntry,
 )
-
 from PythonTools.gui import (
     ArchiveBrowserDialog,
 )
