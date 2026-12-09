@@ -45,7 +45,7 @@ TaskScheduler:
         - Timer
         - Service
         - Description
-        - Enabled
+        - Status
       dashboard:
         selection: none
     env_manager:
@@ -62,7 +62,7 @@ TaskScheduler:
       dashboard_columns:
         - Variable
         - Value
-        - Scope
+        - Source
       dashboard:
         selection: none
     log_viewer: true

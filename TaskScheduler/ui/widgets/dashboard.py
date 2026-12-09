@@ -27,7 +27,16 @@ from TaskScheduler import PROJECTNAME
 from ...helpers import populate_row, table
 from ...models import EnvironmentViewModel, SchedulerCapabilities
 
+class DashboardTableGroup(QGroupBox):
+    table: QTableWidget
 
+    def __init__(
+        self,
+        title: str,
+        table: QTableWidget,
+    ):
+        super().__init__(title)
+        self.table = table
 class DashboardWidget(QWidget, QtLoggerMixin):
     def __init__(
         self, parent=None, config: dict | None = None, logctx: dict | None = None
@@ -124,9 +133,9 @@ class DashboardWidget(QWidget, QtLoggerMixin):
             cfg: dict,
             columns: list[str] | None = None,
     ):
-        group = QGroupBox(title)
 
         table_widget = QTableWidget()
+        group = DashboardTableGroup(title, table_widget)
 
         table.apply_table_structure(
             table_widget,
@@ -206,8 +215,7 @@ class DashboardWidget(QWidget, QtLoggerMixin):
                 "Timer": task.timer.name,
                 "Service": task.service.name,
                 "Description": task.service.description,
-                "Enabled": "Enabled" if task.enabled else "Disabled",
-                "Active": "Active" if task.active else "Inactive",
+                "Status": "Enabled" if task.enabled else "Disabled",
             }
 
             populate_row(
@@ -239,7 +247,7 @@ class DashboardWidget(QWidget, QtLoggerMixin):
             values = {
                 "Variable": variable.variable,
                 "Value": variable.value,
-                "Scope": str(variable.source),
+                "Source": variable.source.name.lower(),
             }
 
             populate_row(

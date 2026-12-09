@@ -29,25 +29,25 @@ def apply_table_structure(table, cfg: dict, columns: list[str] | None = None):
     # Edit behavior
     if readonly:
         table.setEditTriggers(
-            QAbstractItemView.NoEditTriggers
+            QAbstractItemView.EditTrigger.NoEditTriggers
         )
     else:
         table.setEditTriggers(
-            QAbstractItemView.AllEditTriggers
+            QAbstractItemView.EditTrigger.AllEditTriggers
         )
 
     # Selection behavior
     if selection == "none":
         table.setSelectionMode(
-            QAbstractItemView.NoSelection
+            QAbstractItemView.SelectionMode.NoSelection
         )
 
     else:
         table.setSelectionBehavior(
-            QAbstractItemView.SelectRows
+            QAbstractItemView.SelectionBehavior.SelectRows
         )
         table.setSelectionMode(
-            QAbstractItemView.SingleSelection
+            QAbstractItemView.SelectionMode.SingleSelection
         )
     
     # Header behavior
@@ -59,11 +59,11 @@ def apply_table_structure(table, cfg: dict, columns: list[str] | None = None):
 
     if autosize:
         header.setSectionResizeMode(
-            QHeaderView.ResizeToContents
+            QHeaderView.ResizeMode.ResizeToContents
         )
     if resize:
         header.setSectionResizeMode(
-            QHeaderView.Interactive
+            QHeaderView.ResizeMode.Interactive
         )
 
 def populate_row(
