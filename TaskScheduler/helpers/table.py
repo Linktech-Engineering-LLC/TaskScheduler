@@ -6,40 +6,77 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-11
- Modified: 2026-12-08
+ Modified: 2026-12-09
  File: TaskScheduler/helpers/table.py
  Version: 1.0.0
  Description: Description of this module
 """
 
-from PySide6.QtWidgets import QAbstractItemView
+from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableWidgetItem
 
 
-def apply_cron_table_structure(table, cfg):
-    columns = cfg.get("columns", ["Schedule", "Command", "Status", "Comment"])
-    table.setColumnCount(len(columns))
-    table.setHorizontalHeaderLabels(columns)
-def table_structure(table, cfg):
-    columns = cfg.get("columns", ["Schedule", "Command", "Status", "Comment"])
-    table.setColumnCount(len(columns))
-    table.setHorizontalHeaderLabels(columns)
-
-
-def apply_cron_table_behavior(table, cfg):
+def apply_table_structure(table, cfg: dict, columns: list[str] | None = None):
+    columns = columns or cfg.get("columns", [])
     readonly = cfg.get("readonly", True)
     stretch_last = cfg.get("stretch_last", True)
     autosize = cfg.get("autosize", True)
+    resize = cfg.get("resizeable", True)
+    selection = cfg.get("dashboard", {}).get("selection", "none")    
+    # Structure
+    table.setColumnCount(len(columns))
+    table.setHorizontalHeaderLabels(columns)
 
+    # Edit behavior
     if readonly:
-        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setEditTriggers(
+            QAbstractItemView.NoEditTriggers
+        )
     else:
-        table.setEditTriggers(QAbstractItemView.AllEditTriggers)
+        table.setEditTriggers(
+            QAbstractItemView.AllEditTriggers
+        )
 
-    # Select entire row when any cell is clicked
-    table.setSelectionBehavior(QAbstractItemView.SelectRows)
-    table.setSelectionMode(QAbstractItemView.SingleSelection)
+    # Selection behavior
+    if selection == "none":
+        table.setSelectionMode(
+            QAbstractItemView.NoSelection
+        )
 
-    table.horizontalHeader().setStretchLastSection(stretch_last)
+    else:
+        table.setSelectionBehavior(
+            QAbstractItemView.SelectRows
+        )
+        table.setSelectionMode(
+            QAbstractItemView.SingleSelection
+        )
+    
+    # Header behavior
+    header = table.horizontalHeader()
+
+    header.setStretchLastSection(
+        stretch_last
+    )
 
     if autosize:
-        table.resizeColumnsToContents()
+        header.setSectionResizeMode(
+            QHeaderView.ResizeToContents
+        )
+    if resize:
+        header.setSectionResizeMode(
+            QHeaderView.Interactive
+        )
+
+def populate_row(
+    table,
+    row: int,
+    columns: list[str],
+    values: dict[str, str],
+):
+    for col, name in enumerate(columns):
+        table.setItem(
+            row,
+            col,
+            QTableWidgetItem(
+                str(values.get(name, ""))
+            )
+        )

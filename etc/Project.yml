@@ -12,26 +12,42 @@ TaskScheduler:
         - Comment
       readonly: true
       stretch_last: true
+      resizeable: true
       autosize: true
       status_labels:
         enabled: "enabled"
         disabled: "disabled"
-
+      dashboard_columns:
+        - Schedule
+        - Command
+        - Comment
+      dashboard:
+        selection: none
     systemd:
       enabled: true
       editable: true
       columns:
-        - Unit
+        - Timer
+        - Service
         - Description
+        - Enabled
         - Active
-        - Loaded
       readonly: true
       stretch_last: true
       autosize: true
+      resizeable: true
       status_labels:
         active: "active"
         inactive: "inactive"
-
+        enabled: "enabled"
+        disabled: "disabled"
+      dashboard_columns:
+        - Timer
+        - Service
+        - Description
+        - Enabled
+      dashboard:
+        selection: none
     env_manager:
       enabled: true
       editable: true
@@ -42,6 +58,13 @@ TaskScheduler:
       readonly: false
       stretch_last: true
       autosize: true
+      resizeable: true
+      dashboard_columns:
+        - Variable
+        - Value
+        - Scope
+      dashboard:
+        selection: none
     log_viewer: true
     alias_detection: true
 

@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-04
+ Modified: 2026-12-09
  File: taskscheduler/systemd/__init__.py
  Version: 1.0.0
  Description: Description of this module
@@ -20,7 +20,10 @@ from .builder import (
                       parse_dropins,
                       parse_systemd_unit,
 )
-from .discovery import list_systemd_timers
+from .discovery import (
+                      discover_systemd_tasks,
+                      list_systemd_timers,
+)
 from .loader import (
                       load_service_unit,
                       load_systemd_task,
@@ -40,6 +43,7 @@ from .models import (
                       SystemdTimerUnit,
                       build_schedule_descriptor,
 )
+from .systemd_table import SystemdTableWidget
 from .visualizer import find_dropins, get_timer_runtime_metadata
 
 __all__ = [
@@ -50,11 +54,13 @@ __all__ = [
                       "ParsedUnitSection",
                       "SystemdScheduleDescriptor",
                       "SystemdServiceUnit",
+                      "SystemdTableWidget",
                       "SystemdTask",
                       "SystemdTimerUnit",
                       "build_schedule_descriptor",
                       "build_service_unit",
                       "build_timer_unit",
+                      "discover_systemd_tasks",
                       "find_dropins",
                       "get_timer_runtime_metadata",
                       "list_systemd_timers",
@@ -63,5 +69,5 @@ __all__ = [
                       "load_timer_unit",
                       "parse_systemd_unit",
                       "resolve_unit_path",
-                      "run_systemd",
+                      "run_systemd"
 ]

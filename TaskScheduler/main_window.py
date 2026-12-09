@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-08
+ Modified: 2026-12-09
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -417,7 +417,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         entries = self.env_controller.load_environment(EnvironmentMode.USER)
         self.env_model.update_entries(entries)
-        self.dashboard.set_environment_model(self.env_model)
+        self.dashboard.set_environment_variables(entries)
     # ============================================================
     # Sidebar Callbacks
     # ============================================================

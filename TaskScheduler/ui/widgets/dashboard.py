@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-08
+ Modified: 2026-12-09
  File: taskscheduler/ui/widgets/dashboard.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,11 +15,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QGroupBox,
-    QHeaderView,
     QScrollArea,
-    QTableView,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -27,6 +24,7 @@ from PythonTools.gui import QtLoggerMixin
 
 from TaskScheduler import PROJECTNAME
 
+from ...helpers import populate_row, table
 from ...models import EnvironmentViewModel, SchedulerCapabilities
 
 
@@ -75,67 +73,83 @@ class DashboardWidget(QWidget, QtLoggerMixin):
         layout.setSpacing(20)
 
         # --- Cron Tasks ---
-        self.cron_table = self._make_table(
-            title="Cron Tasks", headers=["Schedule", "Command", "Comment"]
+        self.cron_table = self._create_dashboard_table(
+            "Cron Tasks",
+            "cron",
         )
+        self.cron_table
         layout.addWidget(self.cron_table)
 
         # --- Systemd Tasks ---
-        self.systemd_table = self._make_table(
-            title="Systemd Tasks",
-            headers=["Timer", "Service", "Next Run", "Last Run", "Enabled", "Active"],
+        self.systemd_table = self._create_dashboard_table(
+            "Systemd Tasks",
+            "systemd",
         )
+        self.systemd_table
         layout.addWidget(self.systemd_table)
 
         # --- Environment Variables ---
-        self.env_table = self._make_env_table("Environment Variables")
+        self.env_table = self._create_dashboard_table(
+            "Environment Variables",
+            "env_manager"
+        )
+        self.env_table
         layout.addWidget(self.env_table)
         self.finalize_logging_wrappers()
 
     # ---------------------------------------------------------
     # Helper: Create a titled table inside a scrollable QGroupBox
     # ---------------------------------------------------------
-    def _make_table(self, title, headers):
+    def _create_dashboard_table(
+        self,
+        title: str,
+        feature: str,
+    ):
+        cfg = self.features.get(feature, {})
+
+        columns = cfg.get(
+            "dashboard_columns",
+            cfg.get("columns", [])
+        )
+
+        return self._make_table(
+            title=title,
+            cfg=cfg,
+            columns=columns,
+        )
+    
+    def _make_table(
+            self,
+            title: str,
+            cfg: dict,
+            columns: list[str] | None = None,
+    ):
         group = QGroupBox(title)
 
-        # Table
-        table = QTableWidget(0, len(headers))
-        table.setHorizontalHeaderLabels(headers)
+        table_widget = QTableWidget()
 
-        header = table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.Interactive)
-        header.setStretchLastSection(True)
-
-        table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-
-        # Scroll area
+        table.apply_table_structure(
+            table_widget,
+            cfg,
+            columns,
+        )
+        table_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setWidget(table)
-
-        # Layout inside group
-        layout = QVBoxLayout(group)
-        layout.addWidget(scroll)
-
-        group.table = table
-        return group
-
-    def _make_env_table(self, title):
-        group = QGroupBox(title)
-
-        table = QTableView()
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
-        table.horizontalHeader().setStretchLastSection(True)
-        table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(table)
+        scroll.setWidget(table_widget)
 
         layout = QVBoxLayout(group)
         layout.addWidget(scroll)
+        self.logger.debug(
+            f"selectionMode={table_widget.selectionMode()}"
+        )
 
-        group.table = table
+        self.logger.debug(
+            f"selectionBehavior={table_widget.selectionBehavior()}"
+        )
+
+        group.table = table_widget
+
         return group
 
     # ---------------------------------------------------------
@@ -144,15 +158,34 @@ class DashboardWidget(QWidget, QtLoggerMixin):
     def set_cron_tasks(self, tasks):
         if not self.cron_enable:
             return
+
         table = self.cron_table.table
         table.setRowCount(0)
 
-        for row, t in enumerate(tasks):
-            table.insertRow(row)
-            table.setItem(row, 0, QTableWidgetItem(t.schedule_string()))
-            table.setItem(row, 1, QTableWidgetItem(t.command))
-            table.setItem(row, 2, QTableWidgetItem(t.comment))
+        cfg = self.features.get("cron", {})
+        columns = cfg.get(
+            "dashboard_columns",
+            cfg.get("columns", [])
+        )
 
+        for row, task in enumerate(tasks):
+            table.insertRow(row)
+
+            values = {
+                "Schedule": task.schedule_string(),
+                "Command": task.command,
+                "Status": (
+                    "Enabled" if task.enabled else "Disabled"
+                ),
+                "Comment": task.comment,
+            }
+            populate_row(
+                table,
+                row,
+                columns,
+                values
+            )
+            
     # ---------------------------------------------------------
     # Public API: Populate Systemd Tasks
     # ---------------------------------------------------------
@@ -161,69 +194,61 @@ class DashboardWidget(QWidget, QtLoggerMixin):
             return
         table = self.systemd_table.table
         table.setRowCount(0)
+        cfg = self.features.get("systemd", {})
+        columns = cfg.get(
+            "dashboard_columns",
+            cfg.get("columns", [])
+        )
 
         for row, task in enumerate(tasks):
             table.insertRow(row)
+            values = {
+                "Timer": task.timer.name,
+                "Service": task.service.name,
+                "Description": task.service.description,
+                "Enabled": "Enabled" if task.enabled else "Disabled",
+                "Active": "Active" if task.active else "Inactive",
+            }
 
-            table.setItem(
+            populate_row(
+                table,
                 row,
-                0,
-                QTableWidgetItem(task.timer.name)
-            )
-
-            table.setItem(
-                row,
-                1,
-                QTableWidgetItem(task.service.name)
-            )
-
-            table.setItem(
-                row,
-                2,
-                QTableWidgetItem(task.timer.next_run or "")
-            )
-
-            table.setItem(
-                row,
-                3,
-                QTableWidgetItem(task.timer.last_run or "")
-            )
-
-            table.setItem(
-                row,
-                4,
-                QTableWidgetItem(
-                    "Enabled" if task.enabled else "Disabled"
-                )
-            )
-    
-            table.setItem(
-                row,
-                5,
-                QTableWidgetItem(
-                    "Active" if task.active else "Inactive"
-                )
+                columns,
+                values,
             )
     # ---------------------------------------------------------
     # Public API: Populate Environment Variables
     # ---------------------------------------------------------
-    def set_environment_model(self, model):
-        if self.env_enabled:
-            self.env_table.table.setModel(model)
+    def set_environment_variables(self, rows):
+        if not self.env_enabled:
+            return
 
-    def clear_environment_model(self):
-        # If env_model doesn't exist yet, create an empty one
-        if not hasattr(self, "env_model"):
-            from TaskScheduler.environment import EnvironmentTableModel
+        table = self.env_table.table
+        table.setRowCount(0)
 
-            self.env_model = EnvironmentTableModel([])
+        cfg = self.features.get("env_manager", {})
 
-        # Replace entries with empty list
-        self.env_model.update_entries([])
+        columns = cfg.get(
+            "dashboard_columns",
+            cfg.get("columns", [])
+        )
 
-        # Push empty model into the UI
-        self.set_environment_model(self.env_model)
+        for row, variable in enumerate(rows):
+            table.insertRow(row)
 
+            values = {
+                "Variable": variable.variable,
+                "Value": variable.value,
+                "Scope": str(variable.source),
+            }
+
+            populate_row(
+                table,
+                row,
+                columns,
+                values,
+            )
+        
     def set_capabilities(self, cron: bool, systemd: bool, env: bool):
         self.cron_enable = cron
         self.systemd_enable = systemd

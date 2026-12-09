@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-11-17
+ Modified: 2026-12-09
  File: taskscheduler/systemd/loader.py
  Version: 1.0.0
  Description: Description of this module
@@ -92,7 +92,14 @@ def load_systemd_task(
     service = load_service_unit(svc_name, user, sudo_password, logger)
     if not service:
         return None
-
+    if logger:
+        logger.debug(
+            f"service.name={service.name}"
+        )
+        logger.debug(
+            f"service.description={service.description}"
+        )
+    
     # Parse base unit file
     parsed_base = parse_systemd_unit(timer.fragment_path)
 

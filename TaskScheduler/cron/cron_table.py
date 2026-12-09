@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-08
+ Modified: 2026-12-09
  File: taskscheduler/ui/widgets/cron_table.py
  Version: 1.0.0
  Description: Description of this module
@@ -27,8 +27,8 @@ class CronTableWidget(QTableWidget, QtLoggerMixin):
         self.config = config or {}
 
         # Apply structure + behavior via helpers
-        table.apply_cron_table_structure(self, self.config)
-        table.apply_cron_table_behavior(self, self.config)
+        cron_cfg = self.config.get("features", {}).get("cron", {})
+        table.apply_table_structure(self, cron_cfg)
 
         self.logger.info("CronTableWidget Structure Initialized.")
 
