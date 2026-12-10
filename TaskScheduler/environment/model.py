@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-30
- Modified: 2026-11-22
+ Modified: 2026-12-10
  File: taskscheduler/environment/model.py
  Version: 1.0.0
  Description: Description of this module
@@ -14,8 +14,6 @@
 
 from dataclasses import dataclass
 from enum import Enum
-
-from .raw import Source
 
 
 class Status(Enum):
@@ -33,14 +31,12 @@ class ResolvedEnvEntry:
     variable: str
     value: str
     status: Status
-    source: Source
     comment: str | None = None
     diagnostics: list["DiagnosticEntry"] | None = None
 
 
 @dataclass
 class DiagnosticEntry:
-    source: Source
     location: str | None
     value: str
     status: Status

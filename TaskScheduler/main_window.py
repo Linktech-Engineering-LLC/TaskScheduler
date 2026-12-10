@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-09
+ Modified: 2026-12-10
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -31,18 +31,14 @@ from TaskScheduler import PROJECTNAME, VERSION
 
 from .cron import CronEntry
 from .environment import (
-    EnvironmentController,
-    EnvironmentMode,
-    EnvironmentTableModel,
     EnvironmentVariable,
 )
 from .helpers import distro
-from .logic import CronManager, EnvManager, HostManager, SystemdManager, UserManager
+from .logic import CronManager, HostManager, SystemdManager, UserManager
 from .models import ExecutionScope
 from .services import UserDiscoveryService
 from .ui.widgets import (
     DashboardWidget,
-    EnvironmentWidget,  # ⭐ You will need this widget
     SidebarWidget,
     icon,
 )
@@ -92,12 +88,9 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             config=self.config, 
             logctx=self.logctx
         )
-        self.env_manager = EnvManager()
         self.host_manager = HostManager()
         self.user_manager = UserManager()
         self.systemd_manager = SystemdManager(logctx=self.logctx)
-        self.env_controller = EnvironmentController()
-        self.env_model = EnvironmentTableModel([])
 
         # --- Services ---
         self.user_service = UserDiscoveryService(
@@ -158,7 +151,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.menu_view = menubar.addMenu("&View")
         self.menu_help = menubar.addMenu("&Help")
 
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # Sidebar
         self._create_sidebar()
@@ -177,7 +170,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.dashboard.set_capabilities(
             cron=self.can_view_cron,
             systemd=self.can_view_systemd,
-            env=self.can_view_env,
         )
         self.stack.addWidget(self.dashboard)
 
@@ -198,10 +190,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         self.stack.addWidget(self.cron_view)
 
-        # Environment View ⭐
-        self.env_view = EnvironmentWidget(self.env_model, logctx=self.logctx)
-        self.stack.addWidget(self.env_view)
-
         splitter.addWidget(self.stack)
         self.setCentralWidget(splitter)
 
@@ -209,7 +197,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.VIEW_DASHBOARD = 0
         self.VIEW_SYSTEMD = 1
         self.VIEW_CRON = 2
-        self.VIEW_ENV = 3
 
         self.logger.info("MainWindow UI built successfully.")
     # ============================================================
@@ -233,10 +220,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.act_view_cron = QAction(self.icon_cron, "Cron Jobs", self)
         self.menu_tasks.addAction(self.act_view_cron)
         self.act_view_cron.setEnabled(self.can_view_cron)
-
-        self.act_view_env = QAction(self.icon_env, "Environment Variables", self)
-        self.menu_tasks.addAction(self.act_view_env)
-        self.act_view_env.setEnabled(self.can_view_env)
 
         # View
         self.act_view_dashboard = QAction(self.icon_dashboard, "Dashboard", self)
@@ -271,7 +254,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
-        self.act_view_env.triggered.connect(lambda: self.show_view("env"))
 
         # View
         self.act_view_dashboard.triggered.connect(lambda: self.show_view("dashboard"))
@@ -304,9 +286,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             case "cron":
                 self.load_cron()
 
-            case "env":
-                self.stack.setCurrentIndex(self.VIEW_ENV)
-                self.active_editor = "env"
     # ============================================================
     # Cron View
     # ============================================================
@@ -415,9 +394,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         self.dashboard.set_systemd_tasks(systemd_rows)
 
-        entries = self.env_controller.load_environment(EnvironmentMode.USER)
-        self.env_model.update_entries(entries)
-        self.dashboard.set_environment_variables(entries)
     # ============================================================
     # Sidebar Callbacks
     # ============================================================
@@ -470,23 +446,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     def refresh_systemd_tasks(self):
         self.systemd_dirty = False
         self.logger.info("refresh_systemd_tasks() placeholder")
-
-    # ============================================================
-    # Env CRUD (stubs)
-    # ============================================================
-    def new_env_var(self):
-        self.logger.info("new_env_var() placeholder")
-
-    def edit_env_var(self):
-        self.logger.info("edit_env_var() placeholder")
-
-    def delete_env_var(self):
-        self.logger.info("delete_env_var() placeholder")
-
-    def refresh_env_vars(self):
-        self.environment_dirty = False
-        self.logger.info("refresh_env_vars() placeholder")
-
 
     # ============================================================
     # Misc

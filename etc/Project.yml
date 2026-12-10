@@ -35,7 +35,7 @@ TaskScheduler:
       readonly: true
       stretch_last: true
       autosize: true
-      resizeable: true
+      resizeable: false
       status_labels:
         active: "active"
         inactive: "inactive"
@@ -49,8 +49,8 @@ TaskScheduler:
       dashboard:
         selection: none
     env_manager:
-      enabled: true
-      editable: true
+      enabled: false
+      editable: false
       columns:
         - Variable
         - Value
@@ -69,8 +69,15 @@ TaskScheduler:
     alias_detection: true
 
   gui:
-    theme: dark
+    theme: system
     grid_layout: KCron
+    dashboard:
+      splitter:
+        sizes:
+          - 750
+          - 250
+        handle_width: 8
+        visible_handle: true
     editable_fields:
       - gui.theme
       - gui.grid_layout

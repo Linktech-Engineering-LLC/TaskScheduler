@@ -98,7 +98,6 @@ Examples include:
 
 * CronManager
 * SystemdManager
-* EnvironmentController
 
 ## 7. Architectural Boundaries
 

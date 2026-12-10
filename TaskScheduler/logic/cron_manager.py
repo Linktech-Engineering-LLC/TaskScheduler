@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-08
+ Modified: 2026-12-10
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -506,8 +506,7 @@ class CronManager(LoggerMixin):
 
             return (
                 False,
-                f"Failed to create temporary crontab: "
-                f"{temp_file}",
+                f"Failed to create temporary crontab: {temp_file}",
             )
 
         #

@@ -34,7 +34,6 @@ The logic layer is responsible for transforming application data into operating 
 The package currently contains the following managers:
 
 * CronManager
-* EnvManager
 * HostManager
 * SSHManager
 * SystemdManager
@@ -139,7 +138,6 @@ when functionality becomes sufficiently complex to warrant standalone documentat
 ## 6.2 Related Documents
 
 * [CronManager.md](docs/CronManager.md)
-* docs/EnvManager.md
 * docs/HostManager.md
 * docs/SSHManager.md
 * docs/SystemdManager.md

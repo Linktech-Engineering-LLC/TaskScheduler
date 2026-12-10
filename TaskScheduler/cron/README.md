@@ -250,6 +250,3 @@ Planned enhancements include:
 ### 10.2 Related Documents
 
 * [CronManager.md](../logic/docs/CronManager.md)
-* ../models/docs/ExecutionScope.md
-* ../environment/README.md
-* ../ui/README.md

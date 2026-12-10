@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-11-17
+ Modified: 2026-12-10
  File: TaskScheduler.py
  Version: 1.0.0
  Description: Entry point for the TimerDeck Application
@@ -32,11 +32,10 @@ from TaskScheduler import PROJECTNAME
 
 from .main_window import MainWindow
 
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-
-
 def init_config(logctx: dict) -> dict:
     config = {}
     config["environment"] = get_environment()
@@ -234,7 +233,7 @@ def load_users_cfg(config: dict, logctx: dict):
     users_file = Path(config_home) / "users.yml"
 
     if not users_file.exists():
-        logger.info(f"No users.yml found at {users_file}, skipping user config.")
+        logger.debug(f"No users.yml found at {users_file}, skipping user config.")
         return {
             "users": {},
             "paths": {
@@ -293,7 +292,6 @@ def validate_environment(env, logger):
 # Main entry point
 # ---------------------------------------------------------------------------
 
-
 def main():
     logctx = init_logging()
     config = init_config(logctx)
@@ -302,6 +300,13 @@ def main():
     config["secrets"] = policy.get("secrets", {})
     config["users"] = load_users_cfg(config=config, logctx=logctx)
     app = QApplication([])
+    gui_cfg = config.get("gui",{})
+    theme = gui_cfg.get("theme","system")
+    match theme:
+        case "fusion":
+            app.setStyle("Fusion")
+        case "system":
+            pass
     try:
         window = MainWindow(config=config, logctx=logctx)
     except RuntimeError as ex:

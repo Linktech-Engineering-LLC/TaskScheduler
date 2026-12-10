@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-09
+ Modified: 2026-12-10
  File: taskscheduler/ui/widgets/dashboard.py
  Version: 1.0.0
  Description: Description of this module
@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QGroupBox,
     QScrollArea,
+    QSplitter,
     QTableWidget,
     QVBoxLayout,
     QWidget,
@@ -25,7 +26,8 @@ from PythonTools.gui import QtLoggerMixin
 from TaskScheduler import PROJECTNAME
 
 from ...helpers import populate_row, table
-from ...models import EnvironmentViewModel, SchedulerCapabilities
+from ...models import SchedulerCapabilities
+
 
 class DashboardTableGroup(QGroupBox):
     table: QTableWidget
@@ -44,7 +46,6 @@ class DashboardWidget(QWidget, QtLoggerMixin):
         super().__init__(parent)
         self.cron_enable = False
         self.systemd_enable = False
-        self.env_enabled = False
         self.logctx = logctx
         if self.logctx:
             self._init_logger(logctx, "DASHBOARD", PROJECTNAME)
@@ -76,34 +77,38 @@ class DashboardWidget(QWidget, QtLoggerMixin):
         self.scheduler_caps = SchedulerCapabilities(
             self.env, self.distro, self.features
         )
-        self.env_vm = EnvironmentViewModel(self.env, self.distro, self.mode)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(20)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
 
         # --- Cron Tasks ---
         self.cron_table = self._create_dashboard_table(
             "Cron Tasks",
             "cron",
         )
-        self.cron_table
-        layout.addWidget(self.cron_table)
 
         # --- Systemd Tasks ---
         self.systemd_table = self._create_dashboard_table(
             "Systemd Tasks",
             "systemd",
         )
-        self.systemd_table
-        layout.addWidget(self.systemd_table)
-
-        # --- Environment Variables ---
-        self.env_table = self._create_dashboard_table(
-            "Environment Variables",
-            "env_manager"
-        )
-        self.env_table
-        layout.addWidget(self.env_table)
+        self.splitter.addWidget(self.cron_table)
+        self.splitter.addWidget(self.systemd_table)
+        layout.addWidget(self.splitter)
+        gui = self.config.get("gui", {})
+        dashboard = gui.get("dashboard", {})
+        splitter_cfg = dashboard.get("splitter", {})
+        self.splitter.setSizes(splitter_cfg.get("sizes", [800, 200]))
+        self.splitter.setHandleWidth(splitter_cfg.get("handle_wdith", 8))
+        if splitter_cfg.get("visible_handle", True):
+            self.splitter.setStyleSheet(
+                """
+                QSplitter::handle {
+                    background: palette(mid);
+                }
+                """
+            )
+    
         self.finalize_logging_wrappers()
 
     # ---------------------------------------------------------
@@ -224,44 +229,10 @@ class DashboardWidget(QWidget, QtLoggerMixin):
                 columns,
                 values,
             )
-    # ---------------------------------------------------------
-    # Public API: Populate Environment Variables
-    # ---------------------------------------------------------
-    def set_environment_variables(self, rows):
-        if not self.env_enabled:
-            return
-
-        table = self.env_table.table
-        table.setRowCount(0)
-
-        cfg = self.features.get("env_manager", {})
-
-        columns = cfg.get(
-            "dashboard_columns",
-            cfg.get("columns", [])
-        )
-
-        for row, variable in enumerate(rows):
-            table.insertRow(row)
-
-            values = {
-                "Variable": variable.variable,
-                "Value": variable.value,
-                "Source": variable.source.name.lower(),
-            }
-
-            populate_row(
-                table,
-                row,
-                columns,
-                values,
-            )
         
-    def set_capabilities(self, cron: bool, systemd: bool, env: bool):
+    def set_capabilities(self, cron: bool, systemd: bool):
         self.cron_enable = cron
         self.systemd_enable = systemd
-        self.env_enabled = env
 
         self.cron_table.setVisible(cron)
         self.systemd_table.setVisible(systemd)
-        self.env_table.setVisible(env)

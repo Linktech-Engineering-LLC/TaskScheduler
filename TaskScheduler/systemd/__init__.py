@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-09
+ Modified: 2026-12-10
  File: taskscheduler/systemd/__init__.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,9 +15,6 @@
 from .builder import (
                       build_service_unit,
                       build_timer_unit,
-                      merge_file_comments,
-                      merge_timer_sections,
-                      parse_dropins,
                       parse_systemd_unit,
 )
 from .discovery import (
