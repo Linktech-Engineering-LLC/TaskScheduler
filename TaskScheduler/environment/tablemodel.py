@@ -93,8 +93,6 @@ class EnvironmentTableModel(QAbstractTableModel):
                 return entry.value
             elif col == self.COLUMN_STATUS:
                 return entry.status.value
-            elif col == self.COLUMN_SOURCE:
-                return entry.source.name.lower()
             elif col == self.COLUMN_COMMENT:
                 return entry.comment
 
