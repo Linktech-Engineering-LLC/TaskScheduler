@@ -28,7 +28,7 @@ linux:
 
     package_manager: apt
 
-  redhat:
+  redhat: &redhat_defaults
     user:
       min_uid: 1000
       required_home_prefix: /home/
@@ -56,6 +56,9 @@ linux:
       - ~/.bash_profile
 
     package_manager: dnf
+  
+  rocky:
+    <<: *redhat_defaults
 
   suse:
     user:
