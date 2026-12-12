@@ -14,6 +14,7 @@ TaskScheduler:
       stretch_last: true
       resizeable: true
       autosize: true
+      selection: single
       status_labels:
         enabled: "enabled"
         disabled: "disabled"
@@ -36,6 +37,7 @@ TaskScheduler:
       stretch_last: true
       autosize: true
       resizeable: false
+      selection: single
       status_labels:
         active: "active"
         inactive: "inactive"

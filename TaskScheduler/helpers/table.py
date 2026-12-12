@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-11
- Modified: 2026-12-09
+ Modified: 2026-12-12
  File: TaskScheduler/helpers/table.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,18 +15,52 @@
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableWidgetItem
 
 
-def apply_table_structure(table, cfg: dict, columns: list[str] | None = None):
-    columns = columns or cfg.get("columns", [])
+def apply_table_structure(
+    table,
+    cfg: dict,
+    role: str = "editor",
+):
+    """
+    Configure a table from feature configuration.
+
+    Roles:
+        editor      Full CRUD table
+        dashboard   Read-only summary table
+    """
+
+    match role:
+        case "dashboard":
+            columns = cfg.get(
+                "dashboard_columns",
+                cfg.get("columns", []),
+            )
+
+            selection = (
+                cfg.get("dashboard", {})
+                .get("selection", "none")
+            )
+
+        case _:
+            columns = cfg.get("columns", [])
+            selection = cfg.get(
+                "selection",
+                "single",
+            )
+
     readonly = cfg.get("readonly", True)
     stretch_last = cfg.get("stretch_last", True)
     autosize = cfg.get("autosize", True)
     resize = cfg.get("resizeable", True)
-    selection = cfg.get("dashboard", {}).get("selection", "none")    
+
+    #
     # Structure
+    #
     table.setColumnCount(len(columns))
     table.setHorizontalHeaderLabels(columns)
 
+    #
     # Edit behavior
+    #
     if readonly:
         table.setEditTriggers(
             QAbstractItemView.EditTrigger.NoEditTriggers
@@ -36,21 +70,36 @@ def apply_table_structure(table, cfg: dict, columns: list[str] | None = None):
             QAbstractItemView.EditTrigger.AllEditTriggers
         )
 
+    #
     # Selection behavior
-    if selection == "none":
-        table.setSelectionMode(
-            QAbstractItemView.SelectionMode.NoSelection
-        )
+    #
+    match selection:
+        case "none":
+            table.setSelectionMode(
+                QAbstractItemView.SelectionMode.NoSelection
+            )
 
-    else:
-        table.setSelectionBehavior(
-            QAbstractItemView.SelectionBehavior.SelectRows
-        )
-        table.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection
-        )
-    
+        case "multi":
+            table.setSelectionBehavior(
+                QAbstractItemView.SelectionBehavior.SelectRows
+            )
+
+            table.setSelectionMode(
+                QAbstractItemView.SelectionMode.MultiSelection
+            )
+
+        case _:
+            table.setSelectionBehavior(
+                QAbstractItemView.SelectionBehavior.SelectRows
+            )
+
+            table.setSelectionMode(
+                QAbstractItemView.SelectionMode.SingleSelection
+            )
+
+    #
     # Header behavior
+    #
     header = table.horizontalHeader()
 
     header.setStretchLastSection(
@@ -61,11 +110,12 @@ def apply_table_structure(table, cfg: dict, columns: list[str] | None = None):
         header.setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents
         )
+
     if resize:
         header.setSectionResizeMode(
             QHeaderView.ResizeMode.Interactive
         )
-
+        
 def populate_row(
     table,
     row: int,

@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-10
+ Modified: 2026-12-12
  File: TaskScheduler.py
  Version: 1.0.0
  Description: Entry point for the TimerDeck Application
@@ -25,7 +25,7 @@ from PythonTools.ansible import (
 )
 from PythonTools.log_helpers import LoggerFactory
 from PythonTools.parsing import load_yaml_with_substitution
-from PythonTools.system.env import get_environment, resolve_xdg
+from PythonTools.system.env import get_environment, resolve_distro, resolve_xdg
 from PythonTools.system.schemas import validate_config
 
 from TaskScheduler import PROJECTNAME
@@ -42,7 +42,7 @@ def init_config(logctx: dict) -> dict:
     factory = logctx.get("factory", "")
     logger = factory.get_logger("Config")
     logger.info(f"Environment: {config.get('environment', {})}")
-    validate_environment(config.get("environment", {}), logctx)
+    validate_environment(config.get("environment", {}), logger)
     cfg = load_yaml(Path("etc/Project.yml"))
     cfg = validate_config(
         PROJECTNAME.lower() if PROJECTNAME else "taskscheduler", "Project", cfg
@@ -66,27 +66,20 @@ def init_config(logctx: dict) -> dict:
     family = env.get("family")
     flavor = env.get("details", {}).get("flavor", {})
 
-    flavor_id = flavor.get("id")  # opensuse-leap
-    id_like = flavor.get("id_like", "")  # "suse opensuse"
-    like_tokens = id_like.split()  # ["suse", "opensuse"]
-
-    family_block = distros.get(family, {})  # distros["linux"]
     logger.info("Determining OS and Distro")
-    # 1. Direct match
-    if flavor_id in family_block:
-        distro_key = flavor_id
-    else:
-        # 2. ID_LIKE match
-        distro_key = next((t for t in like_tokens if t in family_block), None)
 
-    # 3. Fallback
-    if not distro_key:
-        distro_key = "default" if "default" in family_block else None
+    distro_key, distro = resolve_distro(
+        family=family,
+        flavor_id=flavor.get("id"),
+        id_like=flavor.get("id_like", ""),
+        distros=distros,
+    )
 
-    config["distro"] = family_block.get(distro_key, {})
-    if not isinstance(config["distro"], dict):
-        config["distro"] = {}
-    logger.info(f"Ready to process Distro: {config['distro']}")
+    config["distro"] = distro
+
+    logger.info(
+        f"Matched distro '{distro_key}' from family '{family}'."
+    )
     # ---------------------------------------------------------------------------
     # Normalize Distro Configuration
     # ---------------------------------------------------------------------------
@@ -274,7 +267,7 @@ def load_users_cfg(config: dict, logctx: dict):
     }
 
 
-def validate_environment(env, logger):
+def validate_environment(env: dict, logger):
     # Python version check
     if env["python"]["version"] < (3, 12):
         logger.error("TaskScheduler requires Python 3.12 or newer.")

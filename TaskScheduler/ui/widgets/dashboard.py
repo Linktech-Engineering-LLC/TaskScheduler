@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-10
+ Modified: 2026-12-12
  File: taskscheduler/ui/widgets/dashboard.py
  Version: 1.0.0
  Description: Description of this module
@@ -145,7 +145,7 @@ class DashboardWidget(QWidget, QtLoggerMixin):
         table.apply_table_structure(
             table_widget,
             cfg,
-            columns,
+            "dashboard",
         )
         table_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         scroll = QScrollArea()

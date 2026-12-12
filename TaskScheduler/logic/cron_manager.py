@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-10
+ Modified: 2026-12-12
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -487,11 +487,16 @@ class CronManager(LoggerMixin):
         #
         # Archive current state
         #
-        self._archive_crontab(
-            user=scope.user,
-            lines=archive_lines,
-        )
-
+        if archive_lines:
+            self._archive_crontab(
+                user=scope.user,
+                lines=archive_lines,
+            )
+        else:
+            self.logger.info(
+                f"No existing crontab for {scope.user}; "
+                "skipping archive."
+            )
         #
         # Write edited crontab
         #

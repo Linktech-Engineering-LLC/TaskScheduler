@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-12-08
+ Modified: 2026-12-12
  File: TaskScheduler/views/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View
@@ -148,16 +148,23 @@ class CronView(BaseSchedulerView):
         self.populate(self.cron_rows, self.environment_rows)
         self.cron_view_selection()
     def toggle_cron_job(self):
-        variable = self.cron_table.selected_variable(
-            self.cron_rows
-        )
-        if variable is None:
+        row = self.cron_table.selected_row()
+
+        if row < 0:
             return
-        variable.enabled = not variable.enabled
-        self.populate(self.cron_rows, self.environment_rows)
+
+        entry = self.cron_rows[row]
+
+        entry.enabled = not entry.enabled
+
+        self.populate(
+            self.cron_rows,
+            self.environment_rows,
+        )
+
         self.set_dirty(True)
         self.cron_view_selection()
-
+    
     def cron_view_selection(self):
         #
         # Task selection
@@ -255,7 +262,6 @@ class CronView(BaseSchedulerView):
         self.environment_table.populate(self.environment_rows)
         self.cron_table.populate(self.cron_rows)
         self._resize_environment_table()
-        self.set_dirty(False)
     def update_environment_buttons(self):
         selected = (
             self.environment_table.selected_row() >= 0

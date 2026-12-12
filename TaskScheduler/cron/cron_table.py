@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-09
+ Modified: 2026-12-12
  File: taskscheduler/ui/widgets/cron_table.py
  Version: 1.0.0
  Description: Description of this module
@@ -21,14 +21,19 @@ from ..helpers import table
 
 
 class CronTableWidget(QTableWidget, QtLoggerMixin):
-    def __init__(self, config: dict | None = None, logctx: dict | None = None):
+    def __init__(
+        self, 
+        config: dict | None = None, 
+        logctx: dict | None = None, 
+        role: str = "editor"
+        ):
         super().__init__()
         self._init_logger(logctx, "CRON", PROJECTNAME)
         self.config = config or {}
 
         # Apply structure + behavior via helpers
         cron_cfg = self.config.get("features", {}).get("cron", {})
-        table.apply_table_structure(self, cron_cfg)
+        table.apply_table_structure(self, cron_cfg, role=role)
 
         self.logger.info("CronTableWidget Structure Initialized.")
 

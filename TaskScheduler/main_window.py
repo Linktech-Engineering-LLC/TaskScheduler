@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-10
+ Modified: 2026-12-12
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -131,13 +131,13 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # --- Build UI ---
         self._build_ui()
-        center_on_active_monitor(self)
         # --- Actions + Signals ---
         self._create_actions()
         self._wire_signals()
 
         # --- Initial Dashboard Refresh ---
         self.refresh_dashboard()
+        center_on_active_monitor(self)
         self.logger.info("MainWindow UI constructed Successfully.")
     # ============================================================
     # UI Construction
@@ -303,7 +303,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         else:
             self.cron_rows = self.cron_manager.load_system_cron()
 
-        self.cron_view.cron_dirty = False
+        self.cron_view.set_dirty(False)
 
         self.cron_view.populate(
             tasks=self.cron_rows,
@@ -409,14 +409,14 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     # Cron CRUD (stubs)
     # ============================================================
     def save_cron_jobs(self):
-        if not self.cron_view.cron_dirty:
+        if not self.cron_view.scheduler_dirty:
             return
 
         success, message = (
             self.cron_manager.save_crontab(
                 scope=self.active_scope,
-                cron_rows=self.cron_rows,
-                environment_rows=self.environment_rows,
+                cron_rows=self.cron_view.cron_rows,
+                environment_rows=self.cron_view.environment_rows,
                 session=self.active_session
             )
         )
@@ -429,7 +429,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             )
             return
 
-        self.cron_view.cron_dirty = False
+        self.cron_view.set_dirty(False)
         self.load_cron()
 # ============================================================
     # Systemd CRUD (stubs)
