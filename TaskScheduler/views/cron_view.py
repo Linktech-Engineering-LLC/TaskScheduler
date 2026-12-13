@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-12-12
+ Modified: 2026-12-13
  File: TaskScheduler/views/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View

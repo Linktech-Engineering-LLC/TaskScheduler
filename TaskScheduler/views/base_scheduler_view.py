@@ -6,26 +6,27 @@ Package: TaskScheduler
 Author: Leon McClatchey
 Company: Linktech Engineering LLC
 Created: 2026-12-08
- Modified: 2026-12-08
+ Modified: 2026-12-13
 File: TaskScheduler/views/base_scheduler_view.py
 Version: 1.0.0
 Description: Common scheduler view infrastructure.
 """
 
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QPushButton,
+    QSplitter,
     QVBoxLayout,
     QWidget,
-    QSplitter,
 )
 
 from ..cron import CronEntry
 from ..environment import EnvironmentVariable
 from ..systemd import SystemdTask
 from ..ui.widgets import SchedulerPanel
+
 
 class BaseSchedulerView(QWidget):
     """

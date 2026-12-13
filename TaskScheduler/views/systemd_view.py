@@ -6,22 +6,23 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-08
+ Modified: 2026-12-13
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
 """
 
 from PySide6.QtWidgets import (
-    QWidget,
     QGroupBox,
     QVBoxLayout,
+    QWidget,
 )
 
-from .base_scheduler_view import BaseSchedulerView
 from ..cron import CronTableWidget
 from ..environment import EnvironmentTableWidget
 from ..systemd import SystemdTableWidget
+from .base_scheduler_view import BaseSchedulerView
+
 
 class SystemdView(BaseSchedulerView):
 
