@@ -75,7 +75,7 @@ class BaseSchedulerView(QWidget):
         self.main_layout = QVBoxLayout(self)
 
         self.panel_splitter = QSplitter(
-            Qt.Vertical
+            Qt.Orientation.Vertical
         )
 
         for panel in self.create_panels():
@@ -201,36 +201,6 @@ class BaseSchedulerView(QWidget):
         """
         raise NotImplementedError
 
-    def create_scheduler_widget(
-        self,
-    ) -> QWidget:
-        """
-        Scheduler-specific table/widget.
-        """
-        raise NotImplementedError
-
-    def create_scheduler_buttons(
-        self,
-    ) -> QHBoxLayout | None:
-        """
-        Buttons for scheduler section.
-
-        Cron:
-            Add/Edit/Delete Env
-
-        Systemd:
-            Add/Edit/Delete Timer
-        """
-
-    def create_task_table(
-        self,
-    ) -> QWidget:
-        """
-        CronTableWidget,
-        SystemdTableWidget, etc.
-        """
-        raise NotImplementedError
-
     def update_task_buttons(
         self,
     ) -> None:
@@ -241,12 +211,6 @@ class BaseSchedulerView(QWidget):
     ) -> bool:
         return True
 
-    def create_secondary_group(
-        self,
-    ) -> QWidget | None:
-        return None
-    def use_default_layout(self) -> bool:
-        return True
     def create_scheduler_panel(
         self,
         title: str,
