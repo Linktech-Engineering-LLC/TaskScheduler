@@ -29,10 +29,11 @@ TaskScheduler:
       editable: true
       columns:
         - Timer
+        - Schedule
         - Service
-        - Description
         - Enabled
         - Active
+        - Description
       readonly: true
       stretch_last: true
       autosize: true

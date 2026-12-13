@@ -18,8 +18,8 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
-from ..cron import CronEntry, CronJobEditor, CronTableWidget
-from ..environment import EnvironmentTableWidget, EnvironmentVariable, EnvironmentVariableEditor
+from ..cron import CronJobEditor, CronTableWidget
+from ..environment import EnvironmentTableWidget, EnvironmentVariableEditor
 from . import BaseSchedulerView
 
 
@@ -43,8 +43,6 @@ class CronView(BaseSchedulerView):
         self.logctx = logctx
         super().__init__(parent)
 
-        self.cron_rows: list[CronEntry] = []
-        self.environment_rows: list[EnvironmentVariable] = []
         self._wire_signals()
         self.update_environment_buttons()
         self.update_task_buttons()
@@ -57,14 +55,14 @@ class CronView(BaseSchedulerView):
         self.cron_table.itemSelectionChanged.connect(self._task_selected)
         self.cron_table.itemDoubleClicked.connect(self.on_cron_row_double_clicked)
         self.environment_table.itemDoubleClicked.connect(self.on_env_row_double_clicked)
-        self.btn_add_task.clicked.connect(self.new_cron_job)
-        self.btn_edit_task.clicked.connect(self.edit_cron_job)
-        self.btn_delete_task.clicked.connect(self.delete_cron_job)
-        self.btn_add_env.clicked.connect(self.new_env_job)
-        self.btn_edit_env.clicked.connect(self.edit_env_job)
-        self.btn_delete_env.clicked.connect(self.delete_env_job)
-        self.btn_toggle_env.clicked.connect(self.toggle_env_job)
-        self.btn_toggle_task.clicked.connect(self.toggle_cron_job)
+        self.cron_panel.btn_add.clicked.connect(self.new_cron_job)
+        self.cron_panel.btn_edit.clicked.connect(self.edit_cron_job)
+        self.cron_panel.btn_delete.clicked.connect(self.delete_cron_job)
+        self.environment_panel.btn_add.clicked.connect(self.new_env_job)
+        self.environment_panel.btn_edit.clicked.connect(self.edit_env_job)
+        self.environment_panel.btn_delete.clicked.connect(self.delete_env_job)
+        self.environment_panel.btn_toggle.clicked.connect(self.toggle_env_job)
+        self.cron_panel.btn_toggle.clicked.connect(self.toggle_cron_job)
     def _environment_selected(self):
         if self.environment_table.selectionModel().hasSelection():
             self.cron_table.blockSignals(True)
@@ -266,18 +264,17 @@ class CronView(BaseSchedulerView):
         selected = (
             self.environment_table.selected_row() >= 0
         )
-        self.btn_edit_env.setEnabled(selected)
-        self.btn_delete_env.setEnabled(selected)
-        self.btn_toggle_env.setEnabled(selected)
+        self.environment_panel.btn_edit.setEnabled(selected)
+        self.environment_panel.btn_delete.setEnabled(selected)
+        self.environment_panel.btn_toggle.setEnabled(selected)
     def update_task_buttons(self):
         selected = (
             self.cron_table.selected_row() >= 0
         )
-        self.btn_edit_task.setEnabled(selected)
-        self.btn_delete_task.setEnabled(selected)
-        self.btn_toggle_task.setEnabled(selected)
-        self.btn_transfer.setEnabled(selected)
-        self.btn_run_task.setEnabled(selected)
+        self.cron_panel.btn_edit.setEnabled(selected)
+        self.cron_panel.btn_delete.setEnabled(selected)
+        self.cron_panel.btn_toggle.setEnabled(selected)
+        self.cron_panel.btn_run.setEnabled(selected)
 
     def scheduler_group_title(self) -> str:
 
@@ -328,4 +325,41 @@ class CronView(BaseSchedulerView):
         )
 
         return layout
-    
+
+    def show_transfer_button(self) -> bool:
+        return False  
+
+    def create_panels(self):
+
+        self.environment_table = (
+            EnvironmentTableWidget(
+                config=self.config,
+                logctx=self.logctx,
+            )
+        )
+
+        self.cron_table = CronTableWidget(
+            config=self.config,
+            logctx=self.logctx,
+        )
+
+        self.environment_panel = (
+            self.create_scheduler_panel(
+                "Environment Variables",
+                self.environment_table,
+                show_run=False,
+            )
+        )
+
+        self.cron_panel = (
+            self.create_scheduler_panel(
+                "Cron Scheduled Tasks",
+                self.cron_table,
+            )
+        )
+
+        return [
+            self.environment_panel,
+            self.cron_panel,
+        ]
+        

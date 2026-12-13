@@ -12,15 +12,20 @@ Version: 1.0.0
 Description: Common scheduler view infrastructure.
 """
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QPushButton,
     QVBoxLayout,
     QWidget,
+    QSplitter,
 )
 
+from ..cron import CronEntry
+from ..environment import EnvironmentVariable
+from ..systemd import SystemdTask
+from ..ui.widgets import SchedulerPanel
 
 class BaseSchedulerView(QWidget):
     """
@@ -52,84 +57,35 @@ class BaseSchedulerView(QWidget):
         super().__init__(parent)
 
         self.scheduler_dirty = False
+        self.cron_rows: list[CronEntry] = []
+        self.environment_rows: list[EnvironmentVariable] = []
+        self.systemd_rows: list[SystemdTask] = [] 
 
         self._build_ui()
         self._wire_common_signals()
+        self.btn_transfer.setVisible(
+            self.show_transfer_button()
+        )
 
     # ============================================================
     # UI Construction
     # ============================================================
-
     def _build_ui(self) -> None:
-
         self.main_layout = QVBoxLayout(self)
 
-        #
-        # Scheduler-Specific Section
-        #
-
-        scheduler_group = QGroupBox(
-            self.scheduler_group_title()
+        self.panel_splitter = QSplitter(
+            Qt.Vertical
         )
 
-        scheduler_layout = QVBoxLayout(
-            scheduler_group
-        )
-
-        self.scheduler_widget = (
-            self.create_scheduler_widget()
-        )
-
-        scheduler_layout.addWidget(
-            self.scheduler_widget
-        )
-
-        scheduler_buttons = (
-            self.create_scheduler_buttons()
-        )
-
-        if scheduler_buttons is not None:
-            scheduler_layout.addLayout(
-                scheduler_buttons
+        for panel in self.create_panels():
+            self.panel_splitter.addWidget(
+                panel
             )
 
         self.main_layout.addWidget(
-            scheduler_group,
-            0
-        )
-
-        #
-        # Scheduled Tasks
-        #
-
-        tasks_group = QGroupBox(
-            "Scheduled Tasks"
-        )
-
-        tasks_layout = QVBoxLayout(
-            tasks_group
-        )
-
-        self.task_table = (
-            self.create_task_table()
-        )
-
-        tasks_layout.addWidget(
-            self.task_table
-        )
-
-        tasks_layout.addLayout(
-            self.create_task_buttons()
-        )
-
-        self.main_layout.addWidget(
-            tasks_group,
+            self.panel_splitter,
             1
         )
-
-        #
-        # Actions
-        #
 
         self.main_layout.addWidget(
             self.create_actions_group()
@@ -139,47 +95,6 @@ class BaseSchedulerView(QWidget):
     # Shared Button Groups
     # ============================================================
 
-    def create_task_buttons(
-        self,
-    ) -> QHBoxLayout:
-
-        layout = QHBoxLayout()
-
-        self.btn_add_task = QPushButton("Add")
-        self.btn_edit_task = QPushButton("Edit")
-        self.btn_delete_task = QPushButton("Delete")
-        self.btn_run_task = QPushButton("Run")
-        self.btn_toggle_task = QPushButton("Toggle")
-
-        layout.addWidget(
-            self.btn_add_task
-        )
-
-        layout.addWidget(
-            self.btn_edit_task
-        )
-
-        layout.addWidget(
-            self.btn_delete_task
-        )
-
-        layout.addWidget(
-            self.btn_run_task
-        )
-
-        layout.addStretch()
-
-        layout.addWidget(
-            self.btn_toggle_task
-        )
-        self.btn_add_task.setEnabled(True)
-        self.btn_add_task.setToolTip("Add a new Scheduled Task")
-        self.btn_edit_task.setToolTip("Edit the Current Scheduled Task")
-        self.btn_delete_task.setToolTip("Remove the selected Scheduled Task")
-        self.btn_toggle_task.setToolTip("Toggle the Scheduled Task Status (Enable/Disable)")
-        self.btn_run_task.setToolTip("Execute the selected command")
-
-        return layout
 
     def create_actions_group(
         self,
@@ -211,10 +126,11 @@ class BaseSchedulerView(QWidget):
 
         layout.addStretch()
 
-        layout.addWidget(
-            self.btn_transfer
-        )
-
+        if self.show_transfer_button():
+            layout.addWidget(
+                self.btn_transfer
+            )
+    
         layout.addWidget(
             self.btn_save
         )
@@ -250,10 +166,6 @@ class BaseSchedulerView(QWidget):
 
         self.btn_previous.clicked.connect(
             self.previousRequested.emit
-        )
-
-        self.btn_run_task.clicked.connect(
-            self.runRequested.emit
         )
 
     # ============================================================
@@ -322,3 +234,30 @@ class BaseSchedulerView(QWidget):
         self,
     ) -> None:
         pass
+
+    def show_transfer_button(
+        self,
+    ) -> bool:
+        return True
+
+    def create_secondary_group(
+        self,
+    ) -> QWidget | None:
+        return None
+    def use_default_layout(self) -> bool:
+        return True
+    def create_scheduler_panel(
+        self,
+        title: str,
+        widget: QWidget,
+        show_run: bool = True,
+    ) -> SchedulerPanel:
+        return SchedulerPanel(
+            title,
+            widget,
+            show_run
+        )
+    def create_panels(
+        self,
+    ) -> list[SchedulerPanel]:
+        raise NotImplementedError

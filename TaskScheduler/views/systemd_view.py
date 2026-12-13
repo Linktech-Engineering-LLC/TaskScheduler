@@ -13,13 +13,15 @@
 """
 
 from PySide6.QtWidgets import (
-    QLabel,
     QWidget,
+    QGroupBox,
+    QVBoxLayout,
 )
 
-from ..systemd import SystemdTask
 from .base_scheduler_view import BaseSchedulerView
-
+from ..cron import CronTableWidget
+from ..environment import EnvironmentTableWidget
+from ..systemd import SystemdTableWidget
 
 class SystemdView(BaseSchedulerView):
 
@@ -33,23 +35,111 @@ class SystemdView(BaseSchedulerView):
         self.logctx = logctx
 
         super().__init__(parent)
-        self.systemd_rows: list[SystemdTask] = [] 
+        self.environment_panel = self.create_scheduler_panel(
+            title="Environment Variables",
+            widget=self.environment_table,
+            show_run=False,
+        )
+
+        self.cron_panel = self.create_scheduler_panel(
+            title="Cron Scheduled Tasks",
+            widget=self.cron_table,
+        )
+
+        self.systemd_panel = self.create_scheduler_panel(
+            title="Systemd Timers",
+            widget=self.systemd_table,
+        )
         
     def scheduler_group_title(self) -> str:
-        return "Systemd Configuration"
+        return "Environment Variables"
 
     def create_scheduler_widget(self) -> QWidget:
-        return QLabel(
-            "Systemd scheduler not yet implemented"
+        return (
+            EnvironmentTableWidget(
+                config=self.config,
+                logctx=self.logctx,
+            )
         )
 
     def create_scheduler_buttons(self):
         return None
 
     def create_task_table(self) -> QWidget:
-        return QLabel(
-            "No systemd task table yet"
+        return CronTableWidget(
+            config=self.config,
+            logctx=self.logctx,
         )
 
     def update_task_buttons(self) -> None:
         pass
+    
+    def show_transfer_button(self) -> bool:
+        return True
+    def create_secondary_group(
+        self,
+    ) -> QWidget:
+
+        group = QGroupBox(
+            "Systemd Timers"
+        )
+
+        layout = QVBoxLayout(group)
+
+        self.systemd_table = (
+            SystemdTableWidget(
+                config=self.config,
+                logctx=self.logctx,
+            )
+        )
+
+        layout.addWidget(
+            self.systemd_table
+        )
+
+        return group
+    def create_panels(self):
+        self.environment_table = (
+            EnvironmentTableWidget(
+                config=self.config,
+                logctx=self.logctx,
+            )
+        )
+
+        self.cron_table = CronTableWidget(
+            config=self.config,
+            logctx=self.logctx,
+        )
+        self.systemd_table = SystemdTableWidget(
+            config=self.config,
+            logctx=self.logctx,
+        )
+
+        self.environment_panel = (
+            self.create_scheduler_panel(
+                "Environment Variables",
+                self.environment_table,
+                show_run=False,
+            )
+        )
+
+        self.cron_panel = (
+            self.create_scheduler_panel(
+                "Cron Scheduled Tasks",
+                self.cron_table,
+            )
+        )
+
+        self.systemd_panel = (
+            self.create_scheduler_panel(
+                "Systemd Timers",
+                self.systemd_table,
+            )
+        )
+
+        return [
+            self.environment_panel,
+            self.cron_panel,
+            self.systemd_panel,
+        ]
+    

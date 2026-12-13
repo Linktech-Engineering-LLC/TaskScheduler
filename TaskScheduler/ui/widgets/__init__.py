@@ -15,11 +15,13 @@
 from .cards import icon, make_card
 from .dashboard import DashboardWidget
 from .environment import EnvironmentWidget
+from .schedule_panel import SchedulerPanel
 from .sidebar import SidebarWidget
 
 __all__ = [
     "DashboardWidget",
     "EnvironmentWidget",
+    "SchedulerPanel",
     "SidebarWidget",
     "icon",
     "make_card",
