@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-12
+ Modified: 2026-12-14
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -249,9 +249,10 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_view.reloadRequested.connect(self.load_cron)
         self.cron_view.saveRequested.connect(self.save_cron_jobs)
         self.cron_view.runRequested.connect(self.run_selected_cron_job)
-        self.cron_view.previousRequested.connect(
-            self.load_previous_crontab
+        self.cron_view.historyRequested.connect(
+            self.load_cron_history
         )
+        self.systemd_view.reloadRequested.connect(self.load_systemd)
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
 
@@ -280,7 +281,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 self.stack.setCurrentIndex(
                     self.VIEW_SYSTEMD
                 )
-
+                self.load_systemd()
                 self.active_editor = "systemd"
     
             case "cron":
@@ -323,7 +324,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_view.btn_previous.setEnabled(
             len(archives) > 0
         )
-    def load_previous_crontab(self):
+    def load_cron_history(self):
 
         archives = self.cron_manager.get_archives(
             self.active_scope.user
@@ -431,9 +432,46 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         self.cron_view.set_dirty(False)
         self.load_cron()
-# ============================================================
+    # ============================================================
     # Systemd CRUD (stubs)
     # ============================================================
+    def load_systemd(self):
+        scope = self.active_scope
+
+        if scope.scope == "user":
+            self.cron_rows, self.environment_rows = (
+                self.cron_manager.load_user_cron(
+                    user=scope.user,
+                    session=self.active_session,
+                    needs_sudo=scope.needs_sudo,
+                )
+            )
+        else:
+            self.cron_rows = (
+                self.cron_manager.load_system_cron()
+            )
+
+        self.systemd_rows = (
+            self.systemd_manager.load_timers(
+                session=self.active_session,
+                scope=scope,
+            )
+        )
+
+        self.systemd_view.set_dirty(False)
+
+        self.systemd_view.populate(
+            cron_tasks=self.cron_rows,
+            environment_variables=self.environment_rows,
+            systemd_timers=self.systemd_rows,
+        )
+
+        self.stack.setCurrentIndex(
+            self.VIEW_SYSTEMD
+        )
+
+        self.active_editor = "systemd"
+    
     def new_systemd_task(self):
         self.logger.info("new_systemd_task() placeholder")
 
@@ -499,7 +537,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         self.active_scope.user = self.sidebar.user_selector.currentText() or self.active_scope.user
         self.logger.debug("_create_sidebar: done")
-
     
     def cron_view_selection(self):
         #

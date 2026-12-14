@@ -6,7 +6,7 @@ Package: TaskScheduler
 Author: Leon McClatchey
 Company: Linktech Engineering LLC
 Created: 2026-12-12
- Modified: 2026-12-13
+ Modified: 2026-12-14
 File: TaskScheduler/ui/widgets/scheduler_panel.py
 Version: 1.0.0
 Description: Generic scheduler management panel.
@@ -56,8 +56,10 @@ class SchedulerPanel(QGroupBox):
             widget,
             show_run,
         )
-
+        self._show_run = show_run
         self._wire_signals()
+        self.set_buttons_enabled(False)
+        self.btn_add.setEnabled(True)
 
     def _build_ui(
         self,
@@ -95,10 +97,10 @@ class SchedulerPanel(QGroupBox):
             self.btn_delete
         )
 
-        if show_run:
-            button_layout.addWidget(
-                self.btn_run
-            )
+        button_layout.addWidget(
+            self.btn_run
+        )
+        self.btn_run.setVisible(show_run)
 
         button_layout.addStretch()
 
@@ -172,7 +174,7 @@ class SchedulerPanel(QGroupBox):
             selected
         )
 
-        if self.btn_run.isVisible():
+        if self.btn_run.isVisible:
             self.btn_run.setEnabled(
                 selected
             )

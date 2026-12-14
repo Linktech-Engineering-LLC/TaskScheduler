@@ -6,7 +6,7 @@ Package: TaskScheduler
 Author: Leon McClatchey
 Company: Linktech Engineering LLC
 Created: 2026-12-08
- Modified: 2026-12-13
+ Modified: 2026-12-14
 File: TaskScheduler/views/base_scheduler_view.py
 Version: 1.0.0
 Description: Common scheduler view infrastructure.
@@ -51,7 +51,7 @@ class BaseSchedulerView(QWidget):
     saveRequested = Signal()
     reloadRequested = Signal()
     transferRequested = Signal()
-    previousRequested = Signal()
+    historyRequested = Signal()
     runRequested = Signal()
 
     def __init__(self, parent=None):
@@ -166,7 +166,7 @@ class BaseSchedulerView(QWidget):
         )
 
         self.btn_previous.clicked.connect(
-            self.previousRequested.emit
+            self.historyRequested.emit
         )
 
     # ============================================================
