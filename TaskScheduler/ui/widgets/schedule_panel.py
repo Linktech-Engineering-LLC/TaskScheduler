@@ -174,7 +174,6 @@ class SchedulerPanel(QGroupBox):
             selected
         )
 
-        if self.btn_run.isVisible:
-            self.btn_run.setEnabled(
-                selected
-            )
+        self.btn_run.setEnabled(
+            selected
+        )
