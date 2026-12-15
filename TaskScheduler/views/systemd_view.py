@@ -38,7 +38,7 @@ class SystemdView(QWidget):
     ):
         self.config = config or {}
         self.logctx = logctx
-        self.active_selected: str = None
+        self.active_selected: str | None = None
         self.cron_dirty = False
         self.scheduler_dirty = False
         self.cron_rows: list[CronEntry] = []
@@ -288,6 +288,3 @@ class SystemdView(QWidget):
         self.environment_table.populate(self.environment_rows)
         self.set_dirty(True)
         self.cron_view_selection()
-
-    
-    
