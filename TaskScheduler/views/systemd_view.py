@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-14
+ Modified: 2026-12-15
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,8 +15,6 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QGroupBox,
-    QHBoxLayout,
-    QPushButton,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -25,17 +23,12 @@ from PySide6.QtWidgets import (
 from ..cron import CronEntry, CronTableWidget
 from ..environment import EnvironmentTableWidget, EnvironmentVariable
 from ..systemd import SystemdTableWidget, SystemdTask
-from ..ui.widgets import SchedulerPanel
+from ..ui.widgets import ActionPanel, SchedulerPanel
 
 
 class SystemdView(QWidget):
 
     dirtyChanged = Signal(bool)
-    saveRequested = Signal()
-    reloadRequested = Signal()
-    transferRequested = Signal()
-    historyRequested = Signal()
-    runRequested = Signal()
 
     def __init__(
         self,
@@ -45,6 +38,8 @@ class SystemdView(QWidget):
     ):
         self.config = config or {}
         self.logctx = logctx
+        self.active_selected: str = None
+        self.cron_dirty = False
         self.scheduler_dirty = False
         self.cron_rows: list[CronEntry] = []
         self.environment_rows: list[EnvironmentVariable] = []
@@ -65,29 +60,36 @@ class SystemdView(QWidget):
         self.panel_splitter = QSplitter(
             Qt.Orientation.Vertical
         )
+        con_group = QGroupBox("Cron Schedule")
+        splitter = QSplitter(Qt.Orientation.Vertical)
         self.environment_table = EnvironmentTableWidget(
             config=self.config,
             logctx=self.logctx
         )
         self.environment_panel = self.create_scheduler_panel(
-            title="Environment Variables",
+            title="Environment",
             widget=self.environment_table,
             show_run=False,
         )
-        self.panel_splitter.addWidget(self.environment_panel)
         self.cron_table = CronTableWidget(
             config=self.config,
             logctx=self.logctx
         )
         self.cron_panel = self.create_scheduler_panel(
-            title="Cron Scheduled Tasks",
+            title="Tasks",
             widget=self.cron_table,
         )
-        self.panel_splitter.addWidget(self.cron_panel)
+        self.cron_actions = ActionPanel()
+        splitter.addWidget(self.environment_panel)
+        splitter.addWidget(self.cron_panel)
+        splitter.addWidget(self.cron_actions)
+        con_layout = QVBoxLayout(con_group)
+        con_layout.addWidget(splitter)
         self.systemd_table = SystemdTableWidget(
             config=self.config,
             logctx=self.logctx
         )
+        self.panel_splitter.addWidget(con_group)
         self.systemd_panel = self.create_scheduler_panel(
             title="Systemd Timers",
             widget=self.systemd_table,
@@ -97,9 +99,8 @@ class SystemdView(QWidget):
             self.panel_splitter,
             1
         )
-        self.main_layout.addWidget(
-            self.create_actions_group()
-        )
+        self.systemd_actions = ActionPanel()
+        self.main_layout.addWidget(self.systemd_actions)
     def _clear_other_selections(
         self,
         active_table,
@@ -144,6 +145,7 @@ class SystemdView(QWidget):
             self.environment_panel,
             self.environment_table,
         )
+        self.active_selected = "cron"
     def _cron_selected(self):
         self._clear_other_selections(self.cron_table)
 
@@ -151,6 +153,7 @@ class SystemdView(QWidget):
             self.cron_panel,
             self.cron_table,
         )
+        self.active_selected = "cron"
     def _systemd_selected(self):
         self._clear_other_selections(self.systemd_table)
 
@@ -158,6 +161,7 @@ class SystemdView(QWidget):
             self.systemd_panel,
             self.systemd_table,
         )
+        self.active_selected = "systemd"
     def _wire_signals(self) -> None:
         self.environment_table.itemSelectionChanged.connect(
             self._environment_selected
@@ -168,76 +172,29 @@ class SystemdView(QWidget):
         self.systemd_table.itemSelectionChanged.connect(
             self._systemd_selected
         )
-        self.btn_save.clicked.connect(
-            self.saveRequested.emit
-        )
-        self.btn_history.clicked.connect(
-            self.historyRequested.emit
-        )
-        self.btn_reload.clicked.connect(
+        self.cron_actions.btn_reload.clicked.connect(
             self.clear_selections
         )
-    # ============================================================
-    # Shared Button Groups
-    # ============================================================
-
-
-    def create_actions_group(
-        self,
-    ) -> QGroupBox:
-
-        actions_group = QGroupBox(
-            "Actions"
+        self.systemd_actions.btn_reload.clicked.connect(
+            self.clear_selections
         )
+        self.environment_panel.toggleRequested.connect(self.toggle_env_job)
+        self.cron_panel.toggleRequested.connect(self.toggle_cron_job)
 
-        layout = QHBoxLayout(
-            actions_group
-        )
+    def clear_selections(self) -> None:
+        self.cron_actions.reloadRequested.emit
+        self.systemd_actions.reloadRequested.emit
+        for table in (
+            self.environment_table,
+            self.cron_table,
+            self.systemd_table,
+        ):
+            table.clearSelection()
+            table.clearFocus()
 
-        self.btn_convert = QPushButton(
-            "&Convert"
-        )
-
-        self.btn_save = QPushButton(
-            "&Save"
-        )
-
-        self.btn_reload = QPushButton(
-            "Re&load"
-        )
-
-        self.btn_history = QPushButton(
-            "&History"
-        )
-
-        layout.addStretch()
-
-        layout.addWidget(
-            self.btn_convert
-        )
-    
-        layout.addWidget(
-            self.btn_save
-        )
-
-        layout.addWidget(
-            self.btn_reload
-        )
-
-        layout.addWidget(
-            self.btn_history
-        )
-
-        layout.addStretch()
-        self.btn_convert.setToolTip("Convert Compatible Scheduled Task")
-        self.btn_save.setToolTip("Save the current scheduler configuration")
-        self.btn_reload.setToolTip("Reload the current Schedule")
-        self.btn_history.setToolTip("View Schedules in History")
-        self.btn_convert.setEnabled(False)
-        self.btn_save.setEnabled(self.scheduler_dirty)
-        self.btn_reload.setEnabled(True)
-        return actions_group
-
+        self.environment_panel.set_buttons_enabled(False)
+        self.cron_panel.set_buttons_enabled(False)
+        self.systemd_panel.set_buttons_enabled(False)
     def create_scheduler_panel(
         self,
         title: str,
@@ -249,6 +206,23 @@ class SystemdView(QWidget):
             widget,
             show_run
         )
+    def cron_view_selection(self):
+        #
+        # Task selection
+        #
+        self.cron_table.clearSelection()
+        self.cron_table.clearFocus()
+        #
+        # Environment selection
+        #
+        self._resize_environment_table()
+        self.environment_table.clearSelection()
+        self.environment_table.clearFocus()
+        #
+        # Button state
+        #
+        self.update_environment_buttons()
+        self.update_task_buttons()
 
 
     def populate(
@@ -280,28 +254,40 @@ class SystemdView(QWidget):
         dirty: bool,
     ) -> None:
 
-        self.scheduler_dirty = dirty
-
-        self.btn_save.setEnabled(
-            dirty
-        )
-
+        match self.active_selected:
+            case "cron":
+                self.cron_actions.btn_save.setEnabled(dirty)
+                self.cron_dirty = dirty
+            case "systemd":
+                self.systemd_actions.btn_save.setEnabled(dirty)
+                self.scheduler_dirty = dirty
+            case _:
+                self.cron_actions.btn_save.setEnabled(dirty)
+                self.systemd_actions.btn_save.setEnabled(dirty)
+                self.cron_dirty = dirty
+                self.scheduler_dirty = dirty
         self.dirtyChanged.emit(
             dirty
         )
-    def clear_selections(self) -> None:
-        self.reloadRequested.emit
+    def toggle_cron_job(self):
+        row = self.cron_table.selected_row()
+        if row < 0:
+            return
+        entry = self.cron_rows[row]
+        entry.enabled = not entry.enabled
+        self.cron_table.populate(self.cron_rows)
+        self.set_dirty(True)
+        self.cron_view_selection()
+    def toggle_env_job(self):
+        variable = self.environment_table.selected_variable(
+            self.environment_rows
+        )
+        if variable is None:
+            return
+        variable.enabled = not variable.enabled
+        self.environment_table.populate(self.environment_rows)
+        self.set_dirty(True)
+        self.cron_view_selection()
 
-        for table in (
-            self.environment_table,
-            self.cron_table,
-            self.systemd_table,
-        ):
-            table.clearSelection()
-            table.clearFocus()
-
-        self.environment_panel.set_buttons_enabled(False)
-        self.cron_panel.set_buttons_enabled(False)
-        self.systemd_panel.set_buttons_enabled(False)
     
     

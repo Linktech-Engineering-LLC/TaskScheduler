@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-14
+ Modified: 2026-12-15
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -252,7 +252,8 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_view.historyRequested.connect(
             self.load_cron_history
         )
-        self.systemd_view.reloadRequested.connect(self.load_systemd)
+        self.systemd_view.systemd_actions.reloadRequested.connect(self.load_systemd)
+        self.systemd_view.cron_actions.reloadRequested.connect(self.load_systemd)
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
 
@@ -457,7 +458,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 scope=scope,
             )
         )
-
         self.systemd_view.set_dirty(False)
 
         self.systemd_view.populate(
@@ -469,7 +469,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.stack.setCurrentIndex(
             self.VIEW_SYSTEMD
         )
-
+        self.sidebar.btn_convert.setVisible(True)
         self.active_editor = "systemd"
     
     def new_systemd_task(self):

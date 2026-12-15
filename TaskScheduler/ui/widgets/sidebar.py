@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-23
+ Modified: 2026-12-15
  File: taskscheduler/ui/widgets/sidebar.py
  Version: 1.0.0
  Description: Description of this module
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QRadioButton,
     QVBoxLayout,
     QWidget,
@@ -155,7 +156,10 @@ class SidebarWidget(QWidget, QtLoggerMixin):
         # =========================================================
         # Task Controls Frame
         # =========================================================
-
+        self.btn_convert = QPushButton("&Convert")
+        self.btn_convert.setToolTip("Convert between Cron and Systemd")
+        self.btn_convert.setVisible(False)
+        layout.addWidget(self.btn_convert)
         layout.addStretch()
         self._set_tooltips()
 
