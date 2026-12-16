@@ -136,7 +136,7 @@ class SystemdManager:
     def load_archive(
         self,
         archive: ArchiveEntry,
-    ) -> list[SystemdTask]:
+    ) -> list[str]:
         """
         Load and parse a crontab archive.
         """
