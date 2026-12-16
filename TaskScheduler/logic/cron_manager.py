@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-12
+ Modified: 2026-12-16
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -52,6 +52,9 @@ class CronManager(LoggerMixin):
         self.paths = self.config.get(
             "paths",
             {},
+        )
+        self.backup_root = self.paths.get(
+            "backups"
         )
 
         self.backups = (
@@ -318,6 +321,11 @@ class CronManager(LoggerMixin):
             pending_comment = ""
 
         return cron_entries, environment_variables
+    def get_cron_archives(self, user: str) -> bool:
+        return self.archive_manager.has_history(
+            self.backup_root,
+            f"cron_{user}"
+        )
     def install_crontab(
         self,
         session: BaseSession,

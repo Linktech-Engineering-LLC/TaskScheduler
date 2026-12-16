@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-15
+ Modified: 2026-12-16
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -90,7 +90,10 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         self.host_manager = HostManager()
         self.user_manager = UserManager()
-        self.systemd_manager = SystemdManager(logctx=self.logctx)
+        self.systemd_manager = SystemdManager(
+            config=self.config, 
+            logctx=self.logctx
+        )
 
         # --- Services ---
         self.user_service = UserDiscoveryService(
@@ -252,6 +255,8 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_view.historyRequested.connect(
             self.load_cron_history
         )
+        self.systemd_view.cron_actions.historyRequested.connect(self.load_cron_history)
+        self.systemd_view.cron_actions.saveRequested.connect(self.save_cron_jobs)
         self.systemd_view.systemd_actions.reloadRequested.connect(self.load_systemd)
         self.systemd_view.cron_actions.reloadRequested.connect(self.load_systemd)
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
@@ -284,6 +289,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 )
                 self.load_systemd()
                 self.active_editor = "systemd"
+                self.systemd_view.show_history(self.active_scope.user)
     
             case "cron":
                 self.load_cron()
@@ -327,9 +333,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
     def load_cron_history(self):
 
-        archives = self.cron_manager.get_archives(
-            self.active_scope.user
-        )
+        archives = self.cron_manager.get_archives(self.active_scope.user)
 
         if not archives:
 
@@ -411,28 +415,33 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     # Cron CRUD (stubs)
     # ============================================================
     def save_cron_jobs(self):
-        if not self.cron_view.scheduler_dirty:
-            return
 
-        success, message = (
-            self.cron_manager.save_crontab(
-                scope=self.active_scope,
-                cron_rows=self.cron_view.cron_rows,
-                environment_rows=self.cron_view.environment_rows,
-                session=self.active_session
-            )
+        if self.active_editor == "systemd":
+
+            if not self.systemd_view.cron_dirty:
+                return
+
+            cron_rows = self.systemd_view.cron_rows
+            environment_rows = self.systemd_view.environment_rows
+
+        else:
+
+            if not self.cron_view.scheduler_dirty:
+                return
+
+            cron_rows = self.cron_view.cron_rows
+            environment_rows = self.cron_view.environment_rows
+
+        success, message = self.cron_manager.save_crontab(
+            scope=self.active_scope,
+            cron_rows=cron_rows,
+            environment_rows=environment_rows,
+            session=self.active_session,
         )
 
         if not success:
-            QMessageBox.critical(
-                self,
-                "Save Failed",
-                message,
-            )
-            return
+            ...
 
-        self.cron_view.set_dirty(False)
-        self.load_cron()
     # ============================================================
     # Systemd CRUD (stubs)
     # ============================================================

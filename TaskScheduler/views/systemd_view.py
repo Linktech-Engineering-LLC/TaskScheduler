@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-15
+ Modified: 2026-12-16
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from ..cron import CronEntry, CronTableWidget
 from ..environment import EnvironmentTableWidget, EnvironmentVariable
+from ..logic import SystemdManager
 from ..systemd import SystemdTableWidget, SystemdTask
 from ..ui.widgets import ActionPanel, SchedulerPanel
 
@@ -44,6 +45,10 @@ class SystemdView(QWidget):
         self.cron_rows: list[CronEntry] = []
         self.environment_rows: list[EnvironmentVariable] = []
         self.systemd_rows: list[SystemdTask] = [] 
+        self.systemd_mgr = SystemdManager(
+            config=self.config,
+            logctx=self.logctx
+        )
 
         super().__init__(parent)
         self.build_ui()
@@ -269,6 +274,11 @@ class SystemdView(QWidget):
         self.dirtyChanged.emit(
             dirty
         )
+    def show_history(self, user: str):
+        cron_history = self.systemd_mgr.get_cron_archives(user)
+        systemd_history = self.systemd_mgr.get_systemd_archives(user)
+        self.cron_actions.btn_history.setEnabled(cron_history)
+        self.systemd_actions.btn_history.setEnabled(systemd_history)
     def toggle_cron_job(self):
         row = self.cron_table.selected_row()
         if row < 0:

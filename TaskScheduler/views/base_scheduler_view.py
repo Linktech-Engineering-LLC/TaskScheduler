@@ -6,7 +6,7 @@ Package: TaskScheduler
 Author: Leon McClatchey
 Company: Linktech Engineering LLC
 Created: 2026-12-08
- Modified: 2026-12-14
+ Modified: 2026-12-16
 File: TaskScheduler/views/base_scheduler_view.py
 Version: 1.0.0
 Description: Common scheduler view infrastructure.
@@ -183,7 +183,7 @@ class BaseSchedulerView(QWidget):
         self.btn_save.setEnabled(
             dirty
         )
-
+        
         self.dirtyChanged.emit(
             dirty
         )
