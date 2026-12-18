@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-16
+ Modified: 2026-12-18
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,13 +15,22 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QGroupBox,
+    QMessageBox,
     QSplitter,
     QVBoxLayout,
     QWidget,
 )
 
-from ..cron import CronEntry, CronTableWidget
-from ..environment import EnvironmentTableWidget, EnvironmentVariable
+from ..cron import (
+    CronEntry, 
+    CronTableWidget,
+    CronJobEditor
+)
+from ..environment import (
+    EnvironmentTableWidget, 
+    EnvironmentVariable,
+    EnvironmentVariableEditor
+)
 from ..logic import SystemdManager
 from ..systemd import SystemdTableWidget, SystemdTask
 from ..ui.widgets import ActionPanel, SchedulerPanel
@@ -58,6 +67,7 @@ class SystemdView(QWidget):
             cron_tasks=self.cron_rows,
             systemd_timers=self.systemd_rows
         )
+        self.set_dirty(False)
 
     def build_ui(self) -> None:
         self.main_layout = QVBoxLayout(self)
@@ -144,29 +154,56 @@ class SystemdView(QWidget):
             table.selected_row() >= 0
         )
     def _environment_selected(self):
-        self._clear_other_selections(self.environment_table)
+        if self.environment_table.selected_row() >= 0:
+            self._clear_other_selections(self.environment_table)
+            self.active_selected = "cron"
 
         self._update_panel_selection(
             self.environment_panel,
             self.environment_table,
         )
-        self.active_selected = "cron"
-    def _cron_selected(self):
-        self._clear_other_selections(self.cron_table)
-
         self._update_panel_selection(
             self.cron_panel,
             self.cron_table,
         )
-        self.active_selected = "cron"
-    def _systemd_selected(self):
-        self._clear_other_selections(self.systemd_table)
-
         self._update_panel_selection(
             self.systemd_panel,
             self.systemd_table,
         )
-        self.active_selected = "systemd"
+    def _cron_selected(self):
+        if self.cron_table.selected_row() >= 0:
+            self._clear_other_selections(self.cron_table)
+            self.active_selected = "cron"
+
+        self._update_panel_selection(
+            self.environment_panel,
+            self.environment_table,
+        )
+        self._update_panel_selection(
+            self.cron_panel,
+            self.cron_table,
+        )
+        self._update_panel_selection(
+            self.systemd_panel,
+            self.systemd_table,
+        )
+    def _systemd_selected(self):
+        if self.systemd_table.selected_row() >= 0:
+            self._clear_other_selections(self.systemd_table)
+            self.active_selected = "systemd"
+
+        self._update_panel_selection(
+            self.environment_panel,
+            self.environment_table,
+        )
+        self._update_panel_selection(
+            self.cron_panel,
+            self.cron_table,
+        )
+        self._update_panel_selection(
+            self.systemd_panel,
+            self.systemd_table,
+        )
     def _wire_signals(self) -> None:
         self.environment_table.itemSelectionChanged.connect(
             self._environment_selected
@@ -177,18 +214,19 @@ class SystemdView(QWidget):
         self.systemd_table.itemSelectionChanged.connect(
             self._systemd_selected
         )
-        self.cron_actions.btn_reload.clicked.connect(
-            self.clear_selections
-        )
-        self.systemd_actions.btn_reload.clicked.connect(
-            self.clear_selections
-        )
-        self.environment_panel.toggleRequested.connect(self.toggle_env_job)
+        self.cron_table.itemDoubleClicked.connect(self.on_cron_row_double_clicked)
+        self.cron_panel.btn_add.clicked.connect(self.new_cron_job)
+        self.cron_panel.btn_edit.clicked.connect(self.edit_cron_job)
+        self.cron_panel.btn_delete.clicked.connect(self.delete_cron_job)
         self.cron_panel.toggleRequested.connect(self.toggle_cron_job)
 
+        self.environment_table.itemDoubleClicked.connect(self.on_env_row_double_clicked)
+        self.environment_panel.btn_add.clicked.connect(self.new_env_job)
+        self.environment_panel.btn_edit.clicked.connect(self.edit_env_job)
+        self.environment_panel.btn_delete.clicked.connect(self.delete_env_job)
+        self.environment_panel.toggleRequested.connect(self.toggle_env_job)
+
     def clear_selections(self) -> None:
-        self.cron_actions.reloadRequested.emit
-        self.systemd_actions.reloadRequested.emit
         for table in (
             self.environment_table,
             self.cron_table,
@@ -211,23 +249,31 @@ class SystemdView(QWidget):
             widget,
             show_run
         )
-    def cron_view_selection(self):
-        #
-        # Task selection
-        #
-        self.cron_table.clearSelection()
-        self.cron_table.clearFocus()
-        #
-        # Environment selection
-        #
-        self._resize_environment_table()
+    def cron_view_selection(self) -> None:
         self.environment_table.clearSelection()
         self.environment_table.clearFocus()
-        #
-        # Button state
-        #
-        self.update_environment_buttons()
-        self.update_task_buttons()
+
+        self.cron_table.clearSelection()
+        self.cron_table.clearFocus()
+
+        self._update_panel_selection(
+            self.environment_panel,
+            self.environment_table,
+        )
+        self._update_panel_selection(
+            self.cron_panel,
+            self.cron_table,
+        )
+
+        self._resize_environment_table()
+    def on_cron_row_double_clicked(self, item):
+        row = item.row()
+        self.cron_table.selectRow(row)
+        self.edit_cron_job()
+    def on_env_row_double_clicked(self, item):
+        row = item.row()
+        self.environment_table.selectRow(row)
+        self.edit_env_job()
 
 
     def populate(
@@ -254,6 +300,7 @@ class SystemdView(QWidget):
         )
 
         self._resize_environment_table()
+        self.clear_selections()
     def set_dirty(
         self,
         dirty: bool,
@@ -274,11 +321,68 @@ class SystemdView(QWidget):
         self.dirtyChanged.emit(
             dirty
         )
+    def clear_cron_dirty(self) -> None:
+        self.cron_dirty = False
+        self.cron_actions.btn_save.setEnabled(False)
+
+        self.dirtyChanged.emit(
+            self.cron_dirty or self.scheduler_dirty
+        )        
+    def clear_systemd_dirty(self) -> None:
+        self.scheduler_dirty = False
+        self.systemd_actions.btn_save.setEnabled(False)
+
+        self.dirtyChanged.emit(
+            self.cron_dirty or self.scheduler_dirty
+        )
     def show_history(self, user: str):
         cron_history = self.systemd_mgr.get_cron_archives(user)
         systemd_history = self.systemd_mgr.get_systemd_archives(user)
         self.cron_actions.btn_history.setEnabled(cron_history)
         self.systemd_actions.btn_history.setEnabled(systemd_history)
+    def new_cron_job(self):
+        dlg = CronJobEditor(self)
+        if dlg.exec():
+            entry = dlg.get_cron_entry()
+            self.cron_rows.append(entry)
+            self.set_dirty(True)
+            self.cron_table.populate(self.cron_rows)
+        self.cron_view_selection()
+    def edit_cron_job(self):
+        row = self.cron_table.currentRow()
+        if row < 0:
+            return
+        entry = self.cron_rows[row]
+        dlg = CronJobEditor(self)
+        dlg.set_cron_entry(entry)
+        if dlg.exec():
+            self.cron_rows[row] = dlg.get_cron_entry()
+            self.set_dirty(True)
+            self.cron_table.populate(self.cron_rows)
+        self.cron_view_selection()
+    def delete_cron_job(self):
+        row = self.cron_table.currentRow()
+        if row < 0:
+            return
+        entry = self.cron_rows[row]
+        reply = QMessageBox.question(
+            self,
+            "Delete Scheduled Task",
+            (
+                "Delete the selected scheduled task?\n\n"
+                f"Command: {entry.command}\n"
+                f"Comment: {entry.comment}"
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if reply != QMessageBox.Yes:
+            return
+        del self.cron_rows[row]
+        self.set_dirty(True)
+        self.cron_table.populate(self.cron_rows)
+        self.cron_view_selection()
+
     def toggle_cron_job(self):
         row = self.cron_table.selected_row()
         if row < 0:
@@ -286,6 +390,60 @@ class SystemdView(QWidget):
         entry = self.cron_rows[row]
         entry.enabled = not entry.enabled
         self.cron_table.populate(self.cron_rows)
+        self.active_selected = "cron"
+        self.set_dirty(True)
+        self.cron_view_selection()
+    def new_env_job(self):
+        dlg = EnvironmentVariableEditor(
+            existing_variables=self.environment_rows,
+            parent=self,
+        )
+        if dlg.exec():
+            self.environment_rows.append(
+                dlg.get_variable()
+            )
+            self.environment_table.populate(self.environment_rows)
+            self._resize_environment_table()
+            self.set_dirty(True)
+        self.cron_view_selection()
+
+    def edit_env_job(self):
+        variable = self.environment_table.selected_variable(
+            self.environment_rows
+        )
+        if variable is None:
+            return
+        dlg = EnvironmentVariableEditor(
+            existing_variables=self.environment_rows,
+            parent=self,
+        )
+        dlg.set_variable(variable)
+        if dlg.exec():
+            row = self.environment_table.selected_row()
+            self.environment_rows[row] = (
+                dlg.get_variable()
+            )
+            self.environment_table.populate(self.environment_rows)
+            self._resize_environment_table()
+            self.set_dirty(True)
+        self.cron_view_selection()
+    def delete_env_job(self):
+        row = self.environment_table.selected_row()
+        if row < 0:
+            return
+        reply = QMessageBox.question(
+            self,
+            "Delete Environment Variable",
+            "Delete the selected environment variable?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        del self.environment_rows[row]
+        self.environment_table.populate(self.environment_rows)
+        self._resize_environment_table()
         self.set_dirty(True)
         self.cron_view_selection()
     def toggle_env_job(self):

@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-16
+ Modified: 2026-12-18
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -54,7 +54,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self._init_logger(logctx, "GUI", PROJECTNAME)
         self.logger.info("MainWindow Initialized.")
         self.logctx = logctx
-
+        self.config = config
         # --- State ---
         self.cron_rows: list[CronEntry] = []
         self.environment_rows: list[EnvironmentVariable] = []
@@ -440,8 +440,20 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
 
         if not success:
-            ...
+            QMessageBox.critical(
+                self,
+                "Crontab Installation Failed",
+                message,
+            )
+            return
 
+        if self.active_editor == "systemd":
+            self.systemd_view.clear_cron_dirty()
+        else:
+            self.cron_view.set_dirty(False)
+
+        self.statusBar().showMessage(message)
+    
     # ============================================================
     # Systemd CRUD (stubs)
     # ============================================================
@@ -467,13 +479,14 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 scope=scope,
             )
         )
-        self.systemd_view.set_dirty(False)
 
         self.systemd_view.populate(
             cron_tasks=self.cron_rows,
             environment_variables=self.environment_rows,
             systemd_timers=self.systemd_rows,
         )
+        self.systemd_view.clear_cron_dirty()
+        self.systemd_view.clear_systemd_dirty()
 
         self.stack.setCurrentIndex(
             self.VIEW_SYSTEMD

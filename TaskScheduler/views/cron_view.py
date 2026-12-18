@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-12-13
+ Modified: 2026-12-18
  File: TaskScheduler/views/cron_view.py
  Version: 1.0.0
  Description: Composite Cron View
@@ -217,7 +217,7 @@ class CronView(BaseSchedulerView):
         row = self.environment_table.selected_row()
         if row < 0:
             return
-        entry = self.cron_rows[row]
+        entry = self.environment_rows[row]
         reply = QMessageBox.question(
             self,
             "Delete Environment Variable",
