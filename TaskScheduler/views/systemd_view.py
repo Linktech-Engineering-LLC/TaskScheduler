@@ -373,10 +373,10 @@ class SystemdView(QWidget):
                 f"Command: {entry.command}\n"
                 f"Comment: {entry.comment}"
             ),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
-        if reply != QMessageBox.Yes:
+        if reply != QMessageBox.StandardButton.Yes:
             return
         del self.cron_rows[row]
         self.set_dirty(True)
