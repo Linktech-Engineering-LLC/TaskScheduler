@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-18
+ Modified: 2026-12-19
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -21,16 +21,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..cron import (
-    CronEntry, 
-    CronTableWidget,
-    CronJobEditor
-)
-from ..environment import (
-    EnvironmentTableWidget, 
-    EnvironmentVariable,
-    EnvironmentVariableEditor
-)
+from ..cron import CronEntry, CronJobEditor, CronTableWidget
+from ..environment import EnvironmentTableWidget, EnvironmentVariable, EnvironmentVariableEditor
 from ..logic import SystemdManager
 from ..systemd import SystemdTableWidget, SystemdTask
 from ..ui.widgets import ActionPanel, SchedulerPanel
@@ -39,6 +31,7 @@ from ..ui.widgets import ActionPanel, SchedulerPanel
 class SystemdView(QWidget):
 
     dirtyChanged = Signal(bool)
+    conversionAvailable = Signal(bool)
 
     def __init__(
         self,
@@ -174,6 +167,7 @@ class SystemdView(QWidget):
         if self.cron_table.selected_row() >= 0:
             self._clear_other_selections(self.cron_table)
             self.active_selected = "cron"
+            self.conversionAvailable.emit(True)
 
         self._update_panel_selection(
             self.environment_panel,
@@ -187,11 +181,48 @@ class SystemdView(QWidget):
             self.systemd_panel,
             self.systemd_table,
         )
+    def _delete_entry(
+        self,
+        table,
+        rows,
+        title: str,
+        message: str,
+    ) -> None:
+        row = table.selected_row()
+        if row < 0 or row >= len(rows):
+            return
+
+        reply = QMessageBox.question(
+            self,
+            title,
+            message,
+            QMessageBox.StandardButton.Yes |
+            QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        del rows[row]
+        table.populate(rows)
+
+        if table is self.environment_table:
+            self._resize_environment_table()
+
+        self.set_dirty(True)
+        self.clear_selections()
     def _systemd_selected(self):
-        if self.systemd_table.selected_row() >= 0:
+        row = self.systemd_table.selected_row()
+        if row >= 0:
             self._clear_other_selections(self.systemd_table)
             self.active_selected = "systemd"
+            row = self.systemd_table.selected_row()
+            task = self.systemd_rows[row]
+            compatible = self.systemd_mgr.is_cron_compatible(task)
+            self.conversionAvailable.emit(compatible)
 
+        self.conversionAvailable.emit(compatible)
         self._update_panel_selection(
             self.environment_panel,
             self.environment_table,
@@ -238,6 +269,7 @@ class SystemdView(QWidget):
         self.environment_panel.set_buttons_enabled(False)
         self.cron_panel.set_buttons_enabled(False)
         self.systemd_panel.set_buttons_enabled(False)
+        self.conversionAvailable.emit(False)
     def create_scheduler_panel(
         self,
         title: str,
@@ -361,28 +393,23 @@ class SystemdView(QWidget):
             self.cron_table.populate(self.cron_rows)
         self.cron_view_selection()
     def delete_cron_job(self):
-        row = self.cron_table.currentRow()
+        row = self.cron_table.selected_row()
         if row < 0:
             return
+
         entry = self.cron_rows[row]
-        reply = QMessageBox.question(
-            self,
-            "Delete Scheduled Task",
-            (
+
+        self._delete_entry(
+            table=self.cron_table,
+            rows=self.cron_rows,
+            title="Delete Scheduled Task",
+            message=(
                 "Delete the selected scheduled task?\n\n"
                 f"Command: {entry.command}\n"
                 f"Comment: {entry.comment}"
             ),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
         )
-        if reply != QMessageBox.StandardButton.Yes:
-            return
-        del self.cron_rows[row]
-        self.set_dirty(True)
-        self.cron_table.populate(self.cron_rows)
-        self.cron_view_selection()
-
+    
     def toggle_cron_job(self):
         row = self.cron_table.selected_row()
         if row < 0:
@@ -431,21 +458,19 @@ class SystemdView(QWidget):
         row = self.environment_table.selected_row()
         if row < 0:
             return
-        reply = QMessageBox.question(
-            self,
-            "Delete Environment Variable",
-            "Delete the selected environment variable?",
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
+
+        entry = self.environment_rows[row]
+
+        self._delete_entry(
+            table=self.environment_table,
+            rows=self.environment_rows,
+            title="Delete Environment Variable",
+            message=(
+                "Delete the selected environment variable?\n\n"
+                f"Name: {entry.name}\n"
+                f"Value: {entry.value}"
+            ),
         )
-        if reply != QMessageBox.StandardButton.Yes:
-            return
-        del self.environment_rows[row]
-        self.environment_table.populate(self.environment_rows)
-        self._resize_environment_table()
-        self.set_dirty(True)
-        self.cron_view_selection()
     def toggle_env_job(self):
         variable = self.environment_table.selected_variable(
             self.environment_rows
@@ -456,3 +481,20 @@ class SystemdView(QWidget):
         self.environment_table.populate(self.environment_rows)
         self.set_dirty(True)
         self.cron_view_selection()
+    def delete_systemd_job(self):
+        row = self.systemd_table.selected_row()
+        if row < 0:
+            return
+
+        entry = self.systemd_rows[row]
+
+        self._delete_entry(
+            table=self.systemd_table,
+            rows=self.systemd_rows,
+            title="Delete Systemd Timer",
+            message=(
+                "Delete the selected systemd timer?\n\n"
+                f"Timer: {entry.name}"
+            ),
+        )
+    

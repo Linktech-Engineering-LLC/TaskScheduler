@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-12-09
+ Modified: 2026-12-19
  File: taskscheduler/systemd/loader.py
  Version: 1.0.0
  Description: Description of this module
@@ -30,7 +30,7 @@ from .models import (
     SystemdTimerUnit,
     build_schedule_descriptor,
 )
-from .visualizer import find_dropins
+from .parsers import find_dropins
 
 
 def load_timer_unit(

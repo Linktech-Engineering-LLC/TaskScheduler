@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-11-17
+ Modified: 2026-12-19
  File: taskscheduler/systemd/builder.py
  Version: 1.0.0
  Description: Description of this module
@@ -14,6 +14,7 @@
 
 from pathlib import Path
 
+from .directive_policy import SUPPORTED_DIRECTIVES
 from .models import (
     ParsedUnitFile,
     ParsedUnitSection,
@@ -48,7 +49,7 @@ def build_timer_unit(
 
     # Linked service name (if present)
     if unit_section:
-        unit.unit = unit_section.entries.get("Unit", [None])[0]
+        unit.unit = merged_timer.entries.get("Unit", [None])[0]
 
     return unit
 
@@ -86,6 +87,25 @@ def build_service_unit(
                 key, val = env.split("=", 1)
                 svc.environment[key.strip()] = val.strip().strip('"')
 
+    # Preserve unsupported directives from [Service] and [Unit].
+    for section_name, section in (
+        ("Service", service_section),
+        ("Unit", unit_section),
+    ):
+        if section is None:
+            continue
+
+        allowed = SUPPORTED_DIRECTIVES.get(
+            section_name,
+            frozenset(),
+        )
+
+        for directive, values in section.entries.items():
+            if directive not in allowed:
+                svc.unsupported_directives[
+                    f"{section_name}.{directive}"
+                ] = values.copy()
+    
     return svc
 
 

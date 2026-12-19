@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-10
+ Modified: 2026-12-19
  File: taskscheduler/systemd/__init__.py
  Version: 1.0.0
  Description: Description of this module
@@ -32,6 +32,7 @@ from .models import (
                       MONOTONIC_KEYS,
                       WEEKDAYS,
                       CalendarSpec,
+                      CronCompatibility,
                       ParsedUnitFile,
                       ParsedUnitSection,
                       SystemdScheduleDescriptor,
@@ -40,13 +41,14 @@ from .models import (
                       SystemdTimerUnit,
                       build_schedule_descriptor,
 )
+from .parsers import find_dropins, get_timer_runtime_metadata
 from .systemd_table import SystemdTableWidget
-from .visualizer import find_dropins, get_timer_runtime_metadata
 
 __all__ = [
                       "MONOTONIC_KEYS",
                       "WEEKDAYS",
                       "CalendarSpec",
+                      "CronCompatibility",
                       "ParsedUnitFile",
                       "ParsedUnitSection",
                       "SystemdScheduleDescriptor",

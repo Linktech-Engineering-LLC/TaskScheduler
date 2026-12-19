@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-03
+ Modified: 2026-12-19
  File: taskscheduler/systemd/gui/visualizer_widget.py
  Version: 1.0.0
  Description: Description of this module
@@ -18,7 +18,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QGridLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from ..models import CalendarSpec
-from ..visualizer import parse_oncalendar, summarize_calendar
+from ..parsers import parse_oncalendar, summarize_calendar
 
 
 class CalendarVisualizerWidget(QWidget):

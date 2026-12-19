@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-11-17
+ Modified: 2026-12-19
  File: taskscheduler/systemd/discovery.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,7 +15,7 @@
 
 from .loader import load_systemd_task, load_timer_unit, run_systemd
 from .models import SystemdTask
-from .visualizer import get_timer_runtime_metadata
+from .parsers import get_timer_runtime_metadata
 
 
 def list_systemd_timers(

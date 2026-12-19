@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-08
+ Modified: 2026-12-19
  File: taskscheduler/systemd/system_entry.py
  Version: 1.0.0
  Description: Description of this module
@@ -24,7 +24,13 @@ MONOTONIC_KEYS = {
     "OnActiveSec",
     "OnFailureSec",
 }
-   
+
+
+@dataclass(frozen=True)
+class CronCompatibility:
+    compatible: bool
+    reason: str = ""
+    cron_expression: str | None = None
 @dataclass
 class ParsedUnitSection:
     name: str
@@ -53,6 +59,10 @@ class SystemdServiceUnit:
     user: str | None = None
     group: str | None = None
 
+    # Preserve additional service directives.
+    unsupported_directives: dict[str, list[str]] = field(
+        default_factory=dict
+    )
 
 @dataclass(slots=True)
 class SystemdTimerUnit:

@@ -6,7 +6,7 @@ Package: TaskScheduler
 Author: Leon McClatchey
 Company: Linktech Engineering LLC
 Created: 2026-12-12
- Modified: 2026-12-15
+ Modified: 2026-12-19
 File: TaskScheduler/ui/widgets/scheduler_panel.py
 Version: 1.0.0
 Description: Generic scheduler management panel.
