@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-16
+ Modified: 2026-12-20
  File: timerdeck/logic/cron_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -326,6 +326,23 @@ class CronManager(LoggerMixin):
             self.backup_root,
             f"cron_{user}"
         )
+    def get_run_command(
+        self,
+        entry: CronEntry,
+    ) -> str:
+        """
+        Return the command associated with a cron entry.
+        """
+
+        command = entry.command.strip()
+
+        if not command:
+            raise ValueError(
+                "Cron entry has no command."
+            )
+
+        return command
+
     def install_crontab(
         self,
         session: BaseSession,

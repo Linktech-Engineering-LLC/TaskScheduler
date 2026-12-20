@@ -6,12 +6,13 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-12-19
+ Modified: 2026-12-20
  File: timerdeck/logic/systemd_manager.py
  Version: 1.0.0
  Description: Description of this module
 """
 
+import shlex
 
 from PythonTools.filesystems import ArchiveEntry, ArchiveManager
 from PythonTools.log_helpers import log_call
@@ -145,3 +146,51 @@ class SystemdManager:
             archive
         )
         return lines
+    def validate_calendar(
+        self,
+        expressions: list[str],
+        session: BaseSession,
+    ) -> tuple[bool, str]:
+        """
+        Validate systemd calendar expressions and
+        return upcoming execution information.
+        """
+
+        if not expressions:
+            return False, "No calendar expressions specified."
+
+        results = []
+        valid = True
+
+        for expression in expressions:
+
+            command = (
+                "systemd-analyze calendar "
+                "--iterations=5 "
+                f"{shlex.quote(expression)}"
+            )
+
+            try:
+                result = session.run_command(command)
+
+            except Exception as exc:
+                valid = False
+                results.append(
+                    f"{expression}\nERROR: {exc}"
+                )
+                continue
+
+            if result.returncode != 0:
+                valid = False
+
+            output = (
+                result.stdout
+                if result.returncode == 0
+                else result.stderr or result.stdout
+            )
+
+            results.append(
+                f"{expression}\n{output}"
+            )
+
+        return valid, "\n\n".join(results)

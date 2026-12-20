@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-19
+ Modified: 2026-12-20
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from ..cron import CronEntry, CronJobEditor, CronTableWidget
 from ..environment import EnvironmentTableWidget, EnvironmentVariable, EnvironmentVariableEditor
 from ..logic import SystemdManager
-from ..systemd import SystemdTableWidget, SystemdTask
+from ..systemd import SystemdJobEditor, SystemdTableWidget, SystemdTask
 from ..ui.widgets import ActionPanel, SchedulerPanel
 
 
@@ -32,6 +32,7 @@ class SystemdView(QWidget):
 
     dirtyChanged = Signal(bool)
     conversionAvailable = Signal(bool)
+    validationRequested = Signal(list)
 
     def __init__(
         self,
@@ -256,6 +257,8 @@ class SystemdView(QWidget):
         self.environment_panel.btn_edit.clicked.connect(self.edit_env_job)
         self.environment_panel.btn_delete.clicked.connect(self.delete_env_job)
         self.environment_panel.toggleRequested.connect(self.toggle_env_job)
+        
+        self.systemd_panel.btn_add.clicked.connect(self.new_systemd_task)
 
     def clear_selections(self) -> None:
         for table in (
@@ -497,4 +500,33 @@ class SystemdView(QWidget):
                 f"Timer: {entry.name}"
             ),
         )
-    
+        
+    def new_systemd_task(self):
+        dlg = SystemdJobEditor(self)
+
+        dlg.validationRequested.connect(
+            self.validationRequested.emit
+        )
+
+        self._systemd_editor = dlg
+
+        if dlg.exec():
+            task = dlg.get_systemd_task()
+
+            self.systemd_rows.append(task)
+            self.set_systemd_dirty(True)
+            self.systemd_table.populate(self.systemd_rows)
+
+        self.systemd_view_selection()
+    def show_validation_result(
+        self,
+        success: bool,
+        message: str,
+    ) -> None:
+
+        if self._systemd_editor:
+            self._systemd_editor.show_validation_result(
+                success,
+                message,
+            )
+                

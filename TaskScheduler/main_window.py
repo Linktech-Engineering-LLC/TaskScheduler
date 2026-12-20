@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-18
+ Modified: 2026-12-20
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QWidget,
 )
-from PythonTools.gui import ArchiveBrowserDialog, QtLoggerMixin, center_on_active_monitor
+from PythonTools.gui import ArchiveBrowserDialog, CommandConsole, QtLoggerMixin, center_on_active_monitor
 from PythonTools.sessions import BaseSession, LocalSession
 
 from TaskScheduler import PROJECTNAME, VERSION
@@ -251,14 +251,19 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         # Tasks
         self.cron_view.reloadRequested.connect(self.load_cron)
         self.cron_view.saveRequested.connect(self.save_cron_jobs)
-        self.cron_view.runRequested.connect(self.run_selected_cron_job)
+        self.cron_view.cron_panel.runRequested.connect(self.run_selected_cron_job)
         self.cron_view.historyRequested.connect(
             self.load_cron_history
         )
+        self.systemd_view.cron_panel.runRequested.connect(self.run_selected_cron_job)
         self.systemd_view.cron_actions.historyRequested.connect(self.load_cron_history)
         self.systemd_view.cron_actions.saveRequested.connect(self.save_cron_jobs)
         self.systemd_view.systemd_actions.reloadRequested.connect(self.load_systemd)
         self.systemd_view.cron_actions.reloadRequested.connect(self.load_systemd)
+        self.systemd_view.validationRequested.connect(
+            self.validate_systemd_calendar
+        )
+
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
 
@@ -579,21 +584,22 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.cron_view.update_environment_buttons()
         self.cron_view.update_task_buttons()
     def run_selected_cron_job(self):
-        row = self.cron_view.cron_table.selected_row()
-
-        if row < 0 or row >= len(self.cron_view.cron_rows):
+        if self.sender() == self.cron_view.cron_panel:
+            view = self.cron_view
+        elif self.sender() == self.systemd_view.cron_panel:
+            view = self.systemd_view
+        else:
             return
-
-        entry = self.cron_view.cron_rows[row]
-
+        row = view.cron_table.selected_row()
+        if row < 0 or row >= len(view.cron_rows):
+            return
+        entry = view.cron_rows[row]
         message = f"Execute now?\n\n{entry.command}"
-
         if not entry.enabled:
             message = (
                 "WARNING: This cron entry is disabled.\n\n"
                 f"{message}"
             )
-
         reply = QMessageBox.question(
             self,
             "Run Task",
@@ -606,21 +612,31 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.logger.info(
             f"Executing cron task manually: {entry.command}"
         )
-
-        success, output = self.cron_manager.run_cron_entry(
-            entry=entry,
+        console = CommandConsole(
             session=self.active_session,
-            scope=self.active_scope,
+            parent=self,
+            title="Cron Command Execution",
         )
-        if success:
-            QMessageBox.information(
-                self,
-                "Task Output",
-                output or "Command completed successfully.",
+        self._command_console = console
+        console.execute(
+            command=entry.command,
+            use_sudo=self.active_scope.needs_sudo,
+        )
+        console.show()
+    def validate_systemd_calendar(
+        self,
+        expressions: list[str],
+    ) -> None:
+
+        success, message = (
+            self.systemd_manager.validate_calendar(
+                expressions=expressions,
+                session=self.active_session,
             )
-        else:
-            QMessageBox.critical(
-                self,
-                "Task Failed",
-                output,
-            )
+        )
+
+        self.systemd_view.show_validation_result(
+            success,
+            message,
+        )
+    
