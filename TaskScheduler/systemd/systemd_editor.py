@@ -6,24 +6,29 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-20
- Modified: 2026-12-20
+ Modified: 2026-12-21
  File: TaskScheduler/systemd/systemd_editor.py
  Version: 1.0.0
  Description: Description of this module
 """
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
+    QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
+
+from .service_editor_panel import ServiceEditorPanel
+from .timer_editor_panel import TimerEditorPanel
 
 
 class AdvancedScheduleWidget(QWidget):
@@ -98,6 +103,9 @@ class AdvancedScheduleWidget(QWidget):
         self.preview.setReadOnly(True)
 
         layout.addWidget(self.preview)
+        self.btn_validate.clicked.connect(
+            self.request_validation
+        )        
 
     def get_calendar(self) -> list[str]:
         return [
@@ -155,19 +163,46 @@ class SystemdJobEditor(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        # Existing initialization...
-        self.advanced_schedule = AdvancedScheduleWidget(self)
+        self.setWindowTitle("Systemd Task Editor")
+        self.resize(1150, 750)
 
-        self.advanced_schedule.validationRequested.connect(
-            self.validationRequested.emit
+        main = QVBoxLayout(self)
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setHandleWidth(8)
+
+        splitter.setStyleSheet("""
+            QSplitter::handle:horizontal {
+                background-color: palette(mid);
+                border-left: 1px solid palette(dark);
+                border-right: 1px solid palette(light);
+            }
+
+            QSplitter::handle:horizontal:hover {
+                background-color: palette(highlight);
+            }
+        """)
+        self.service_panel = ServiceEditorPanel(self)
+        self.timer_panel = TimerEditorPanel(self)
+
+        splitter.addWidget(self.service_panel)
+        splitter.addWidget(self.timer_panel)
+        splitter.setChildrenCollapsible(False)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 1)
+
+        main.addWidget(splitter)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok |
+            QDialogButtonBox.StandardButton.Cancel
         )
 
-    def show_validation_result(
-        self,
-        success: bool,
-        message: str,
-    ) -> None:
-        self.advanced_schedule.show_validation_result(
-            success,
-            message,
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        main.addWidget(buttons)
+
+        self.timer_panel.validationRequested.connect(
+            self.validationRequested.emit
         )

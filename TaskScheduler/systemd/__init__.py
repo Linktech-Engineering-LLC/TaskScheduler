@@ -6,13 +6,16 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-20
+ Modified: 2026-12-21
  File: taskscheduler/systemd/__init__.py
  Version: 1.0.0
  Description: Description of this module
 """
 
+from compatibility import check_cron_compatibility
+
 from .builder import (
+                      ScheduleBuilderDialog,
                       build_service_unit,
                       build_timer_unit,
                       parse_systemd_unit,
@@ -42,8 +45,10 @@ from .models import (
                       build_schedule_descriptor,
 )
 from .parsers import find_dropins, get_timer_runtime_metadata
+from .service_editor_panel import ServiceEditorPanel
 from .systemd_editor import SystemdJobEditor
 from .systemd_table import SystemdTableWidget
+from .timer_editor_panel import TimerEditorPanel
 
 __all__ = [
                       "MONOTONIC_KEYS",
@@ -52,15 +57,19 @@ __all__ = [
                       "CronCompatibility",
                       "ParsedUnitFile",
                       "ParsedUnitSection",
+                      "ScheduleBuilderDialog",
+                      "ServiceEditorPanel",
                       "SystemdJobEditor",
                       "SystemdScheduleDescriptor",
                       "SystemdServiceUnit",
                       "SystemdTableWidget",
                       "SystemdTask",
                       "SystemdTimerUnit",
+                      "TimerEditorPanel",
                       "build_schedule_descriptor",
                       "build_service_unit",
                       "build_timer_unit",
+                      "check_cron_compatibility",
                       "discover_systemd_tasks",
                       "find_dropins",
                       "get_timer_runtime_metadata",

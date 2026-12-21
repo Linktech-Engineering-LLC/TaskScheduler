@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-12-19
+ Modified: 2026-12-21
  File: taskscheduler/systemd/builder.py
  Version: 1.0.0
  Description: Description of this module
@@ -14,6 +14,13 @@
 
 from pathlib import Path
 
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QVBoxLayout,
+)
+
+from ..ui.widgets.schedule_editor import ScheduleEditorWidget
 from .directive_policy import SUPPORTED_DIRECTIVES
 from .models import (
     ParsedUnitFile,
@@ -23,6 +30,35 @@ from .models import (
 )
 
 
+class ScheduleBuilderDialog(QDialog):
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        self.setWindowTitle("Schedule Builder")
+        self.resize(750, 600)
+
+        layout = QVBoxLayout(self)
+
+        self.schedule_editor = ScheduleEditorWidget(self)
+        layout.addWidget(self.schedule_editor)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok |
+            QDialogButtonBox.StandardButton.Cancel
+        )
+
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout.addWidget(buttons)
+
+    def get_schedule(self):
+        return self.schedule_editor.get_schedule()
+
+    def set_schedule(self, schedule):
+        self.schedule_editor.set_schedule(schedule)
+        
 def build_timer_unit(
     name: str, parsed: ParsedUnitFile, merged_timer: ParsedUnitSection
 ) -> SystemdTimerUnit:

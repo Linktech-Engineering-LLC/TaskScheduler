@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-20
+ Modified: 2026-12-21
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -24,7 +24,12 @@ from PySide6.QtWidgets import (
 from ..cron import CronEntry, CronJobEditor, CronTableWidget
 from ..environment import EnvironmentTableWidget, EnvironmentVariable, EnvironmentVariableEditor
 from ..logic import SystemdManager
-from ..systemd import SystemdJobEditor, SystemdTableWidget, SystemdTask
+from ..systemd import (
+    SystemdJobEditor,
+    SystemdTableWidget,
+    SystemdTask,
+    check_cron_compatibility,
+)
 from ..ui.widgets import ActionPanel, SchedulerPanel
 
 
@@ -61,7 +66,8 @@ class SystemdView(QWidget):
             cron_tasks=self.cron_rows,
             systemd_timers=self.systemd_rows
         )
-        self.set_dirty(False)
+        for mode in ["cron", "systemd"]:
+            self.set_dirty(False, mode)
 
     def build_ui(self) -> None:
         self.main_layout = QVBoxLayout(self)
@@ -121,11 +127,13 @@ class SystemdView(QWidget):
         ):
             if table is active_table:
                 continue
+            previous = table.blockSignals(True)
 
-            table.blockSignals(True)
-            table.clearSelection()
-            table.clearFocus()
-            table.blockSignals(False)        
+            try:
+                table.clearSelection()
+                table.clearFocus()
+            finally:
+                table.blockSignals(previous)
     def _resize_environment_table(self):
         rows = self.environment_table.rowCount()
         visible_rows = min(max(rows, 1), 5)
@@ -147,41 +155,17 @@ class SystemdView(QWidget):
         panel.set_buttons_enabled(
             table.selected_row() >= 0
         )
-    def _environment_selected(self):
-        if self.environment_table.selected_row() >= 0:
-            self._clear_other_selections(self.environment_table)
-            self.active_selected = "cron"
+    def _environment_selected(self) -> None:
+        self._selection_changed(self.environment_table)
 
-        self._update_panel_selection(
-            self.environment_panel,
-            self.environment_table,
-        )
-        self._update_panel_selection(
-            self.cron_panel,
-            self.cron_table,
-        )
-        self._update_panel_selection(
-            self.systemd_panel,
-            self.systemd_table,
-        )
-    def _cron_selected(self):
-        if self.cron_table.selected_row() >= 0:
-            self._clear_other_selections(self.cron_table)
-            self.active_selected = "cron"
-            self.conversionAvailable.emit(True)
 
-        self._update_panel_selection(
-            self.environment_panel,
-            self.environment_table,
-        )
-        self._update_panel_selection(
-            self.cron_panel,
-            self.cron_table,
-        )
-        self._update_panel_selection(
-            self.systemd_panel,
-            self.systemd_table,
-        )
+    def _cron_selected(self) -> None:
+        self._selection_changed(self.cron_table)
+
+
+    def _systemd_selected(self) -> None:
+        self._selection_changed(self.systemd_table)
+        
     def _delete_entry(
         self,
         table,
@@ -210,32 +194,55 @@ class SystemdView(QWidget):
 
         if table is self.environment_table:
             self._resize_environment_table()
-
-        self.set_dirty(True)
+        self.set_dirty(True, "systemd" if table is self.systemd_table else "cron")
         self.clear_selections()
-    def _systemd_selected(self):
-        row = self.systemd_table.selected_row()
-        if row >= 0:
-            self._clear_other_selections(self.systemd_table)
+    def _selection_changed(self, active_table=None) -> None:
+        """
+        Synchronize table selections, action buttons,
+        and conversion availability.
+        """
+
+        if active_table is not None and active_table.selected_row() >= 0:
+            self._clear_other_selections(active_table)
+
+        env_row = self.environment_table.selected_row()
+        cron_row = self.cron_table.selected_row()
+        systemd_row = self.systemd_table.selected_row()
+
+        self.active_selected = None
+        compatible = False
+
+        if cron_row >= 0:
+            self.active_selected = "cron"
+            compatible = True
+
+        elif env_row >= 0:
+            self.active_selected = "cron"
+
+        elif 0 <= systemd_row < len(self.systemd_rows):
             self.active_selected = "systemd"
-            row = self.systemd_table.selected_row()
-            task = self.systemd_rows[row]
-            compatible = self.systemd_mgr.is_cron_compatible(task)
-            self.conversionAvailable.emit(compatible)
+
+            task = self.systemd_rows[systemd_row]
+            result = check_cron_compatibility(task)
+            compatible = result.compatible
 
         self.conversionAvailable.emit(compatible)
+
         self._update_panel_selection(
             self.environment_panel,
             self.environment_table,
         )
+
         self._update_panel_selection(
             self.cron_panel,
             self.cron_table,
         )
+
         self._update_panel_selection(
             self.systemd_panel,
             self.systemd_table,
         )
+
     def _wire_signals(self) -> None:
         self.environment_table.itemSelectionChanged.connect(
             self._environment_selected
@@ -261,18 +268,21 @@ class SystemdView(QWidget):
         self.systemd_panel.btn_add.clicked.connect(self.new_systemd_task)
 
     def clear_selections(self) -> None:
+
         for table in (
             self.environment_table,
             self.cron_table,
             self.systemd_table,
         ):
-            table.clearSelection()
-            table.clearFocus()
+            previous = table.blockSignals(True)
 
-        self.environment_panel.set_buttons_enabled(False)
-        self.cron_panel.set_buttons_enabled(False)
-        self.systemd_panel.set_buttons_enabled(False)
-        self.conversionAvailable.emit(False)
+            try:
+                table.clearSelection()
+                table.clearFocus()
+            finally:
+                table.blockSignals(previous)
+
+        self._selection_changed()
     def create_scheduler_panel(
         self,
         title: str,
@@ -285,22 +295,12 @@ class SystemdView(QWidget):
             show_run
         )
     def cron_view_selection(self) -> None:
-        self.environment_table.clearSelection()
-        self.environment_table.clearFocus()
-
-        self.cron_table.clearSelection()
-        self.cron_table.clearFocus()
-
-        self._update_panel_selection(
-            self.environment_panel,
-            self.environment_table,
-        )
-        self._update_panel_selection(
-            self.cron_panel,
-            self.cron_table,
-        )
-
+        self.clear_selections()
         self._resize_environment_table()
+
+
+    def systemd_view_selection(self) -> None:
+        self.clear_selections()
     def on_cron_row_double_clicked(self, item):
         row = item.row()
         self.cron_table.selectRow(row)
@@ -339,37 +339,36 @@ class SystemdView(QWidget):
     def set_dirty(
         self,
         dirty: bool,
+        domain: str,
     ) -> None:
 
-        match self.active_selected:
+        match domain:
             case "cron":
-                self.cron_actions.btn_save.setEnabled(dirty)
                 self.cron_dirty = dirty
+
             case "systemd":
-                self.systemd_actions.btn_save.setEnabled(dirty)
                 self.scheduler_dirty = dirty
+
             case _:
-                self.cron_actions.btn_save.setEnabled(dirty)
-                self.systemd_actions.btn_save.setEnabled(dirty)
-                self.cron_dirty = dirty
-                self.scheduler_dirty = dirty
+                raise ValueError(
+                    f"Unknown dirty-state domain: {domain}"
+                )
+
+        self.cron_actions.btn_save.setEnabled(
+            self.cron_dirty
+        )
+
+        self.systemd_actions.btn_save.setEnabled(
+            self.scheduler_dirty
+        )
+
         self.dirtyChanged.emit(
-            dirty
+            self.cron_dirty or self.scheduler_dirty
         )
     def clear_cron_dirty(self) -> None:
-        self.cron_dirty = False
-        self.cron_actions.btn_save.setEnabled(False)
-
-        self.dirtyChanged.emit(
-            self.cron_dirty or self.scheduler_dirty
-        )        
+        self.set_dirty(False, "cron")
     def clear_systemd_dirty(self) -> None:
-        self.scheduler_dirty = False
-        self.systemd_actions.btn_save.setEnabled(False)
-
-        self.dirtyChanged.emit(
-            self.cron_dirty or self.scheduler_dirty
-        )
+        self.set_dirty(False, "systemd")
     def show_history(self, user: str):
         cron_history = self.systemd_mgr.get_cron_archives(user)
         systemd_history = self.systemd_mgr.get_systemd_archives(user)
@@ -380,7 +379,7 @@ class SystemdView(QWidget):
         if dlg.exec():
             entry = dlg.get_cron_entry()
             self.cron_rows.append(entry)
-            self.set_dirty(True)
+            self.set_dirty(True, "cron")
             self.cron_table.populate(self.cron_rows)
         self.cron_view_selection()
     def edit_cron_job(self):
@@ -392,7 +391,7 @@ class SystemdView(QWidget):
         dlg.set_cron_entry(entry)
         if dlg.exec():
             self.cron_rows[row] = dlg.get_cron_entry()
-            self.set_dirty(True)
+            self.set_dirty(True, "cron")
             self.cron_table.populate(self.cron_rows)
         self.cron_view_selection()
     def delete_cron_job(self):
@@ -420,8 +419,7 @@ class SystemdView(QWidget):
         entry = self.cron_rows[row]
         entry.enabled = not entry.enabled
         self.cron_table.populate(self.cron_rows)
-        self.active_selected = "cron"
-        self.set_dirty(True)
+        self.set_dirty(True, "cron")
         self.cron_view_selection()
     def new_env_job(self):
         dlg = EnvironmentVariableEditor(
@@ -434,7 +432,7 @@ class SystemdView(QWidget):
             )
             self.environment_table.populate(self.environment_rows)
             self._resize_environment_table()
-            self.set_dirty(True)
+            self.set_dirty(True, "cron")
         self.cron_view_selection()
 
     def edit_env_job(self):
@@ -455,7 +453,7 @@ class SystemdView(QWidget):
             )
             self.environment_table.populate(self.environment_rows)
             self._resize_environment_table()
-            self.set_dirty(True)
+            self.set_dirty(True, "cron")
         self.cron_view_selection()
     def delete_env_job(self):
         row = self.environment_table.selected_row()
@@ -482,7 +480,7 @@ class SystemdView(QWidget):
             return
         variable.enabled = not variable.enabled
         self.environment_table.populate(self.environment_rows)
-        self.set_dirty(True)
+        self.set_dirty(True, "cron")
         self.cron_view_selection()
     def delete_systemd_job(self):
         row = self.systemd_table.selected_row()
@@ -514,7 +512,9 @@ class SystemdView(QWidget):
             task = dlg.get_systemd_task()
 
             self.systemd_rows.append(task)
-            self.set_systemd_dirty(True)
+
+            self.set_dirty(True, "systemd")
+
             self.systemd_table.populate(self.systemd_rows)
 
         self.systemd_view_selection()
@@ -529,4 +529,4 @@ class SystemdView(QWidget):
                 success,
                 message,
             )
-                
+                    
