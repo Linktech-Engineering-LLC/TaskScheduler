@@ -12,7 +12,7 @@
  Description: Description of this module
 """
 
-from compatibility import check_cron_compatibility
+from .compatibility import check_cron_compatibility
 
 from .builder import (
                       ScheduleBuilderDialog,
