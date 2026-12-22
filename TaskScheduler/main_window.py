@@ -6,15 +6,16 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-20
+ Modified: 2026-12-22
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
 """
 
 import getpass
+import time
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDockWidget,
@@ -26,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 from PythonTools.gui import ArchiveBrowserDialog, CommandConsole, QtLoggerMixin, center_on_active_monitor
 from PythonTools.sessions import BaseSession, LocalSession
+#from PythonTools.system.systemd import validate_timespan
 
 from TaskScheduler import PROJECTNAME, VERSION
 
@@ -140,8 +142,18 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # --- Initial Dashboard Refresh ---
         self.refresh_dashboard()
-        center_on_active_monitor(self)
+        # center_on_active_monitor(self)
         self.logger.info("MainWindow UI constructed Successfully.")
+
+        self._last_heartbeat = time.monotonic()
+
+        self._heartbeat_timer = QTimer(self)
+        self._heartbeat_timer.setInterval(250)
+        self._heartbeat_timer.timeout.connect(
+            self._check_event_loop
+        )
+        self._heartbeat_timer.start()
+
     # ============================================================
     # UI Construction
     # ============================================================
@@ -181,7 +193,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             config=self.config,
             logctx=self.logctx,
         )
-
         self.stack.addWidget(
             self.systemd_view
         )
@@ -263,7 +274,11 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.systemd_view.validationRequested.connect(
             self.validate_systemd_calendar
         )
-
+        """
+        self.systemd_view.timespan_validator = (
+            self.validate_systemd_timespan
+        )
+        """
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
 
@@ -276,6 +291,14 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # Sidebar
         self.sidebar.userChanged.connect(self.on_user_changed)
+
+        self.menu_tasks.aboutToShow.connect(
+            lambda: self.menu_tasks.update()
+        )
+
+        self.menu_view.aboutToShow.connect(
+            lambda: self.menu_view.update()
+        )
 
     # ============================================================
     # View Switching
@@ -639,4 +662,28 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             success,
             message,
         )
-    
+    '''
+    def validate_systemd_timespan(
+        self,
+        value: str,
+    ) -> tuple[bool, str]:
+        """
+        Validate a systemd duration using the active session.
+        """
+        return validate_timespan(
+            self.active_session,
+            value,
+        )
+    '''
+    def _check_event_loop(self):
+        now = time.monotonic()
+
+        elapsed = now - self._last_heartbeat
+        self._last_heartbeat = now
+
+        if elapsed > 0.75:
+            print(
+                f"DEBUG: Qt event loop delayed "
+                f"{elapsed:.3f} seconds"
+            )
+                

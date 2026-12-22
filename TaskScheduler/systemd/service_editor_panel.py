@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from .models import SystemdServiceUnit
 
+from PythonTools.gui import adjust_plain_text_height
 
 class ServiceEditorPanel(QWidget):
     """
@@ -44,25 +45,13 @@ class ServiceEditorPanel(QWidget):
         main = QVBoxLayout(self)
 
         # ------------------------------------------------------------
-        # Unit Configuration
-        # ------------------------------------------------------------
-        unit_group = QGroupBox("Service Unit")
-        unit_layout = QFormLayout(unit_group)
-
-        self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("example.service")
-
-        self.description_edit = QLineEdit()
-
-        unit_layout.addRow("Name:", self.name_edit)
-        unit_layout.addRow("Description:", self.description_edit)
-
-        main.addWidget(unit_group)
-
-        # ------------------------------------------------------------
         # Service Configuration
         # ------------------------------------------------------------
         service_group = QGroupBox("Service Configuration")
+        service_group.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
         service_layout = QFormLayout(service_group)
 
         self.type_combo = QComboBox()
@@ -87,10 +76,18 @@ class ServiceEditorPanel(QWidget):
         self.exec_start_multi.setPlaceholderText(
             "One command per line"
         )
+        self.exec_start_multi.textChanged.connect(
+            self._adjust_exec_start_height
+        )
 
         self.exec_start_stack.addWidget(self.exec_start_single)
         self.exec_start_stack.addWidget(self.exec_start_multi)
-        self.exec_start_single.setFixedHeight(28)
+        # Default service type is simple
+        self.exec_start_stack.setCurrentWidget(
+            self.exec_start_single
+        )
+
+        self.exec_start_stack.setFixedHeight(28)
 
         self.exec_start_stack.setSizePolicy(
             QSizePolicy.Policy.Expanding,
@@ -124,24 +121,33 @@ class ServiceEditorPanel(QWidget):
         # ------------------------------------------------------------
         environment_group = QGroupBox("Environment")
         environment_layout = QVBoxLayout(environment_group)
+        environment_group.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
 
         self.environment_edit = QPlainTextEdit()
         self.environment_edit.setPlaceholderText(
             "NAME=value\nANOTHER=value"
         )
-        self.environment_edit.setMinimumHeight(100)
+        self.environment_edit.textChanged.connect(
+            self._adjust_environment_height
+        )
+
+        # Establish initial height before editing
+        self._adjust_environment_height()
 
         environment_layout.addWidget(self.environment_edit)
 
         main.addWidget(environment_group)
 
-        main.addStretch()
         self.type_combo.currentTextChanged.connect(
             self._service_type_changed
         )
         self._service_type_changed(
             self.type_combo.currentText()
         )
+        main.addStretch()
 
     def set_service(
         self,
@@ -153,30 +159,12 @@ class ServiceEditorPanel(QWidget):
 
         self._service = service
 
-        self.name_edit.setText(service.name)
-        self.description_edit.setText(
-            service.description or ""
-        )
-
-        self.type_combo.setCurrentText(
-            service.type or "simple"
-        )
-
-        commands = service.exec_start
-
-        self.exec_start_single.setText(
-            commands[0] if commands else ""
-        )
-
-        self.exec_start_multi.setPlainText(
-            "\n".join(commands)
-        )
         previous = self.type_combo.blockSignals(True)
 
         try:
-            self.type_combo.setCurrentText(
-                service.type or "simple"
-            )
+            service_type = service.type or "simple"
+
+            self.type_combo.setCurrentText(service_type)
 
             commands = service.exec_start
 
@@ -190,10 +178,19 @@ class ServiceEditorPanel(QWidget):
 
         finally:
             self.type_combo.blockSignals(previous)
-    
-        self._service_type_changed(
-            self.type_combo.currentText()
-        )
+
+        self._previous_service_type = self.type_combo.currentText()
+
+        if self._previous_service_type == "oneshot":
+            self.exec_start_stack.setCurrentWidget(
+                self.exec_start_multi
+            )
+            self._adjust_exec_start_height()
+        else:
+            self.exec_start_stack.setCurrentWidget(
+                self.exec_start_single
+            )
+            self.exec_start_stack.setFixedHeight(28)
 
         self.working_directory_edit.setText(
             str(service.working_directory)
@@ -210,19 +207,7 @@ class ServiceEditorPanel(QWidget):
                 for name, value in service.environment.items()
             )
         )
-        self._previous_service_type = self.type_combo.currentText()
-
-        if self._previous_service_type == "oneshot":
-            self.exec_start_stack.setCurrentWidget(
-                self.exec_start_multi
-            )
-            self.exec_start_stack.setFixedHeight(120)
-        else:
-            self.exec_start_stack.setCurrentWidget(
-                self.exec_start_single
-            )
-            self.exec_start_stack.setFixedHeight(28)
-    
+        
     def get_service(self) -> SystemdServiceUnit:
         """
         Return service configuration from the editor.
@@ -271,8 +256,6 @@ class ServiceEditorPanel(QWidget):
         if self._service is not None:
             return replace(
                 self._service,
-                name=self.name_edit.text().strip(),
-                description=self.description_edit.text().strip() or None,
                 type=self.type_combo.currentText(),
                 exec_start=commands,
                 working_directory=(
@@ -286,9 +269,9 @@ class ServiceEditorPanel(QWidget):
             )
 
         return SystemdServiceUnit(
-            name=self.name_edit.text().strip(),
+            name="",
             fragment_path=Path(),
-            description=self.description_edit.text().strip() or None,
+            description=None,
             type=self.type_combo.currentText(),
             exec_start=commands,
             working_directory=(
@@ -322,7 +305,7 @@ class ServiceEditorPanel(QWidget):
                 self.exec_start_multi
             )
 
-            self.exec_start_stack.setFixedHeight(120)
+            self._adjust_exec_start_height()
 
         else:
 
@@ -366,3 +349,34 @@ class ServiceEditorPanel(QWidget):
             for line in self.exec_start_multi.toPlainText().splitlines()
             if line.strip()
         ]                
+    def _adjust_exec_start_height(self) -> None:
+        """
+        Resize the multiline ExecStart editor based on its commands.
+        """
+
+        adjust_plain_text_height(
+            self.exec_start_multi,
+            minimum_lines=1,
+            maximum_lines=8,
+        )
+
+        if self.exec_start_stack.currentWidget() == self.exec_start_multi:
+            self.exec_start_stack.setFixedHeight(
+                self.exec_start_multi.height()
+            )
+    def _adjust_environment_height(self) -> None:
+        """
+        Resize the environment editor based on its contents.
+
+        Display two lines when empty to accommodate examples.
+        """
+        has_content = bool(
+            self.environment_edit.toPlainText().strip()
+        )
+
+        adjust_plain_text_height(
+            self.environment_edit,
+            minimum_lines=1 if has_content else 2,
+            maximum_lines=8,
+        )
+    

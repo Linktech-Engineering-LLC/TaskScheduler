@@ -6,7 +6,7 @@ Package: TaskScheduler
 File: TaskScheduler/systemd/timer_editor_panel.py
 Description: Editor panel for systemd timer unit configuration.
 """
-
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -25,6 +25,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
     QWidget,
+    QListWidget,
+    QListWidgetItem,
+    QSizePolicy,
 )
 
 from .builder import ScheduleBuilderDialog
@@ -32,6 +35,8 @@ from .models import (
     SystemdScheduleDescriptor,
     SystemdTimerUnit,
 )
+
+from PythonTools.gui import adjust_plain_text_height
 
 MONOTONIC_FIELDS = (
     "OnBootSec",
@@ -66,6 +71,13 @@ MONOTONIC_TOOLTIPS = {
         "Example: 15min."
     ),
 }
+MONOTONIC_LABELS = {
+    "OnBootSec": "After system boot",
+    "OnStartupSec": "After systemd starts",
+    "OnActiveSec": "After timer activation",
+    "OnUnitActiveSec": "After task last started",
+    "OnUnitInactiveSec": "After task became inactive",
+}
 CALENDAR_PRESETS = (
     ("Custom Selection", None, "Leave existing calendar expressions unchanged."),
     ("Minutely", "minutely", "Run every minute."),
@@ -88,34 +100,15 @@ class TimerEditorPanel(QWidget):
         self._schedule: SystemdScheduleDescriptor | None = None
 
         self.monotonic_edits: dict[str, QLineEdit] = {}
-
+        
+        self.timespan_validator: (
+            Callable[[str], tuple[bool, str]] | None
+        ) = None
+        
         self.build_ui()
 
     def build_ui(self) -> None:
         main = QVBoxLayout(self)
-
-        # ------------------------------------------------------------
-        # Timer Unit
-        # ------------------------------------------------------------
-        unit_group = QGroupBox("Timer Unit")
-        unit_layout = QFormLayout(unit_group)
-
-        self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("example.timer")
-        self.name_edit.setToolTip("Name of the timer configuration. Usually ends in .timer.")
-
-        self.description_edit = QLineEdit()
-        self.description_edit.setToolTip("A short explanation of what this scheduled task does.")
-
-        self.service_edit = QLineEdit()
-        self.service_edit.setPlaceholderText("example.service")
-        self.service_edit.setToolTip("The .service unit activated when the timer expires.")
-
-        unit_layout.addRow("Name:", self.name_edit)
-        unit_layout.addRow("Description:", self.description_edit)
-        unit_layout.addRow("Service:", self.service_edit)
-
-        main.addWidget(unit_group)
 
         # ------------------------------------------------------------
         # Calendar Scheduling
@@ -154,7 +147,11 @@ class TimerEditorPanel(QWidget):
             "daily\n"
             "Mon..Fri *-*-* 08:00:00"
         )
-        self.calendar_edit.setMinimumHeight(100)
+        self.calendar_edit.textChanged.connect(
+            self._adjust_calendar_height
+        )
+        self._adjust_calendar_height()
+
         self.calendar_edit.setToolTip("Enter when the task should run. Use one calendar expression per line.")
         calendar_layout.addWidget(self.calendar_edit)
 
@@ -176,17 +173,121 @@ class TimerEditorPanel(QWidget):
         # ------------------------------------------------------------
         # Monotonic Scheduling
         # ------------------------------------------------------------
+
         monotonic_group = QGroupBox("Monotonic Scheduling")
-        monotonic_layout = QFormLayout(monotonic_group)
+
+        monotonic_group.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
+
+        monotonic_layout = QVBoxLayout(monotonic_group)
+
+        # Trigger selection
+        trigger_row = QHBoxLayout()
+
+        self.monotonic_combo = QComboBox()
 
         for key in MONOTONIC_FIELDS:
-            edit = QLineEdit()
-            edit.setPlaceholderText("e.g. 5min, 1h, 24h")
-            edit.setToolTip(MONOTONIC_TOOLTIPS[key])
-            self.monotonic_edits[key] = edit
-            monotonic_layout.addRow(f"{key}:", edit)
+            label = MONOTONIC_LABELS[key]
+
+            self.monotonic_combo.addItem(
+                f"{label} ({key})",
+                key,
+            )
+
+            index = self.monotonic_combo.count() - 1
+
+            self.monotonic_combo.setItemData(
+                index,
+                MONOTONIC_TOOLTIPS[key],
+                Qt.ItemDataRole.ToolTipRole,
+            )
+
+        self.monotonic_combo.setToolTip(
+            "Select the event that starts the countdown."
+        )
+
+        self.monotonic_delay = QLineEdit()
+        self.monotonic_delay.setPlaceholderText("e.g. 5min")
+        self.monotonic_delay.setToolTip(
+            "Enter the delay after the selected event."
+        )
+
+        self.btn_monotonic_add = QPushButton("Add")
+        self.btn_monotonic_add.setToolTip(
+            "Add or update the selected monotonic trigger."
+        )
+
+        trigger_row.addWidget(self.monotonic_combo, 3)
+        trigger_row.addWidget(self.monotonic_delay, 1)
+        trigger_row.addWidget(self.btn_monotonic_add)
+
+        monotonic_layout.addLayout(trigger_row)
+
+        # Configured triggers
+        monotonic_layout.addWidget(
+            QLabel("Configured Triggers:")
+        )
+
+        self.monotonic_list = QListWidget()
+
+        self.monotonic_list.setToolTip(
+            "Monotonic triggers currently configured for this timer."
+        )
+
+        self.monotonic_list.setSelectionMode(
+            QListWidget.SelectionMode.SingleSelection
+        )
+
+        self.monotonic_list.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+
+        monotonic_layout.addWidget(self.monotonic_list)
+
+        # Edit / Remove buttons
+        action_row = QHBoxLayout()
+
+        self.btn_monotonic_edit = QPushButton("Edit")
+        self.btn_monotonic_remove = QPushButton("Remove")
+        self.btn_monotonic_edit.setEnabled(False)
+        self.btn_monotonic_remove.setEnabled(False)
+
+        action_row.addWidget(self.btn_monotonic_edit)
+        action_row.addWidget(self.btn_monotonic_remove)
+        action_row.addStretch()
+
+        monotonic_layout.addLayout(action_row)
 
         main.addWidget(monotonic_group)
+
+        # Internal state
+        self._monotonic_values: dict[str, str] = {}
+        self._editing_monotonic: str | None = None
+
+        # Signals
+        self.btn_monotonic_add.clicked.connect(
+            self._add_monotonic_trigger
+        )
+
+        self.btn_monotonic_edit.clicked.connect(
+            self._edit_monotonic_trigger
+        )
+
+        self.btn_monotonic_remove.clicked.connect(
+            self._remove_monotonic_trigger
+        )
+
+        self.monotonic_list.itemDoubleClicked.connect(
+            lambda _: self._edit_monotonic_trigger()
+        )
+
+        self.monotonic_list.itemSelectionChanged.connect(
+            self._update_monotonic_buttons
+        )
+        self._refresh_monotonic_list()
 
         # ------------------------------------------------------------
         # Timer Options
@@ -224,8 +325,8 @@ class TimerEditorPanel(QWidget):
         # ------------------------------------------------------------
         # Validation Preview
         # ------------------------------------------------------------
-        preview_group = QGroupBox("Upcoming Executions")
-        preview_layout = QVBoxLayout(preview_group)
+        self.preview_group = QGroupBox("Upcoming Executions")
+        preview_layout = QVBoxLayout(self.preview_group)
 
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
@@ -237,9 +338,7 @@ class TimerEditorPanel(QWidget):
 
         preview_layout.addWidget(self.preview)
 
-        main.addWidget(preview_group)
-
-        main.addStretch()
+        main.addWidget(self.preview_group)
 
         # Signals
         self.btn_builder.clicked.connect(
@@ -251,6 +350,7 @@ class TimerEditorPanel(QWidget):
         self.btn_validate.clicked.connect(
             self.request_validation
         )
+        main.addStretch()
 
     def set_timer(
         self,
@@ -258,17 +358,11 @@ class TimerEditorPanel(QWidget):
         schedule: SystemdScheduleDescriptor,
     ) -> None:
         """
-        Populate the panel from existing timer configuration.
+        Populate the scheduling controls from an existing timer.
         """
 
         self._timer = timer
         self._schedule = schedule
-
-        self.name_edit.setText(timer.name)
-        self.description_edit.setText(
-            timer.description or ""
-        )
-        self.service_edit.setText(timer.unit or "")
 
         self.calendar_edit.setPlainText(
             "\n".join(timer.on_calendar)
@@ -286,22 +380,26 @@ class TimerEditorPanel(QWidget):
             timer.randomized_delay_sec or ""
         )
 
-        for key, edit in self.monotonic_edits.items():
-            edit.setText(
-                schedule.monotonic.get(key, "")
-            )
+        self._monotonic_values = dict(
+            schedule.monotonic
+        )
+
+        self._editing_monotonic = None
+        self.btn_monotonic_add.setText("Add")
+        self.monotonic_delay.clear()
+
+        self._refresh_monotonic_list()
 
     def get_timer(self) -> SystemdTimerUnit:
         """
         Return timer configuration from the editor.
+
+        Identity fields are managed by SystemdJobEditor.
         """
 
         if self._timer is not None:
             return replace(
                 self._timer,
-                name=self.name_edit.text().strip(),
-                description=self.description_edit.text().strip() or None,
-                unit=self.service_edit.text().strip() or None,
                 on_calendar=self.get_calendar(),
                 persistent=self.persistent_box.isChecked(),
                 accuracy_sec=self.accuracy_edit.text().strip() or None,
@@ -309,10 +407,10 @@ class TimerEditorPanel(QWidget):
             )
 
         return SystemdTimerUnit(
-            name=self.name_edit.text().strip(),
+            name="",
             fragment_path=Path(),
-            description=self.description_edit.text().strip() or None,
-            unit=self.service_edit.text().strip() or None,
+            description=None,
+            unit=None,
             on_calendar=self.get_calendar(),
             persistent=self.persistent_box.isChecked(),
             accuracy_sec=self.accuracy_edit.text().strip() or None,
@@ -327,11 +425,7 @@ class TimerEditorPanel(QWidget):
         ]
 
     def get_monotonic(self) -> dict[str, str]:
-        return {
-            key: edit.text().strip()
-            for key, edit in self.monotonic_edits.items()
-            if edit.text().strip()
-        }
+        return dict(self._monotonic_values)
 
     def request_validation(self) -> None:
         expressions = self.get_calendar()
@@ -379,6 +473,11 @@ class TimerEditorPanel(QWidget):
                 "by the scheduler conversion layer."
             ),
         )
+    def set_edit_mode(self, editing: bool) -> None:
+        """
+        Show runtime information only when editing an existing timer.
+        """
+        self.preview_group.setVisible(editing)        
     def _calendar_preset_changed(self, index: int) -> None:
 
         expression = self.calendar_preset.itemData(index)
@@ -407,4 +506,173 @@ class TimerEditorPanel(QWidget):
             self.calendar_preset.blockSignals(True)
             self.calendar_preset.setCurrentIndex(0)
             self.calendar_preset.blockSignals(False)
-        
+    def _adjust_calendar_height(self) -> None:
+        expressions = self.get_calendar()
+
+        adjust_plain_text_height(
+            self.calendar_edit,
+            minimum_lines=2 if not expressions else 1,
+            maximum_lines=8,
+        )
+    def _refresh_monotonic_list(self) -> None:
+        self.monotonic_list.clear()
+
+        for key in MONOTONIC_FIELDS:
+            if key not in self._monotonic_values:
+                continue
+
+            value = self._monotonic_values[key]
+
+            label = MONOTONIC_LABELS[key]
+
+            item = QListWidgetItem(
+                f"{label}: {value}  ({key})"
+            )
+
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                key,
+            )
+
+            item.setToolTip(
+                MONOTONIC_TOOLTIPS[key]
+            )
+
+            self.monotonic_list.addItem(item)
+
+        # Compact list, maximum eight visible rows
+        visible_rows = max(
+            1,
+            min(self.monotonic_list.count(), 8),
+        )
+
+        row_height = self.monotonic_list.sizeHintForRow(0)
+
+        if row_height <= 0:
+            row_height = self.monotonic_list.fontMetrics().height() + 8
+
+        self.monotonic_list.setFixedHeight(
+            visible_rows * row_height
+            + self.monotonic_list.frameWidth() * 2
+            + 4
+        )
+    def _add_monotonic_trigger(self) -> None:
+        key = self.monotonic_combo.currentData()
+        value = self.monotonic_delay.text().strip()
+
+        if not value:
+            QMessageBox.warning(
+                self,
+                "Missing Delay",
+                "Enter a delay such as 5min or 1h.",
+            )
+            return
+        '''
+        if self.timespan_validator is None:
+            QMessageBox.warning(
+                self,
+                "Validation Unavailable",
+                "Systemd duration validation is not configured.",
+            )
+            return
+
+        try:
+            valid, message = self.timespan_validator(value)
+
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                "Validation Error",
+                str(exc),
+            )
+            return
+        if not valid:
+            QMessageBox.warning(
+                self,
+                "Invalid Monotonic Delay",
+                message,
+            )
+            return
+        '''
+    
+        if (
+            key in self._monotonic_values
+            and self._editing_monotonic != key
+        ):
+            QMessageBox.information(
+                self,
+                "Duplicate Trigger",
+                (
+                    f"{key} is already configured.\n\n"
+                    "Select the existing trigger and choose Edit."
+                ),
+            )
+            return
+
+        if (
+            self._editing_monotonic is not None
+            and self._editing_monotonic != key
+        ):
+            del self._monotonic_values[
+                self._editing_monotonic
+            ]
+
+        self._monotonic_values[key] = value
+
+        self._editing_monotonic = None
+
+        self.btn_monotonic_add.setText("Add")
+
+        self.monotonic_delay.clear()
+
+        self._refresh_monotonic_list()
+    def _edit_monotonic_trigger(self) -> None:
+        item = self.monotonic_list.currentItem()
+
+        if item is None:
+            return
+
+        key = item.data(
+            Qt.ItemDataRole.UserRole
+        )
+
+        index = self.monotonic_combo.findData(key)
+
+        if index >= 0:
+            self.monotonic_combo.setCurrentIndex(index)
+
+        self.monotonic_delay.setText(
+            self._monotonic_values[key]
+        )
+
+        self._editing_monotonic = key
+
+        self.btn_monotonic_add.setText("Update")
+
+        self.monotonic_delay.setFocus()
+    def _remove_monotonic_trigger(self) -> None:
+        item = self.monotonic_list.currentItem()
+
+        if item is None:
+            return
+
+        key = item.data(
+            Qt.ItemDataRole.UserRole
+        )
+
+        self._monotonic_values.pop(key, None)
+
+        if self._editing_monotonic == key:
+            self._editing_monotonic = None
+            self.btn_monotonic_add.setText("Add")
+            self.monotonic_delay.clear()
+
+        self._refresh_monotonic_list()
+    def _update_monotonic_buttons(self) -> None:
+        selected = (
+            self.monotonic_list.currentItem() is not None
+        )
+
+        self.btn_monotonic_edit.setEnabled(selected)
+        self.btn_monotonic_remove.setEnabled(selected)
+                    
