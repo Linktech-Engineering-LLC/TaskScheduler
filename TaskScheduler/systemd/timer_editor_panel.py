@@ -244,6 +244,18 @@ class TimerEditorPanel(QWidget):
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Fixed,
         )
+        # Match Resource Management's fixed list height.
+        row_height = self.monotonic_list.fontMetrics().height() + 8
+
+        self.monotonic_list.setFixedHeight(
+            row_height * 3
+            + self.monotonic_list.frameWidth() * 2
+            + 4
+        )
+
+        self.monotonic_list.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
 
         monotonic_layout.addWidget(self.monotonic_list)
 
@@ -540,22 +552,6 @@ class TimerEditorPanel(QWidget):
 
             self.monotonic_list.addItem(item)
 
-        # Compact list, maximum eight visible rows
-        visible_rows = max(
-            1,
-            min(self.monotonic_list.count(), 8),
-        )
-
-        row_height = self.monotonic_list.sizeHintForRow(0)
-
-        if row_height <= 0:
-            row_height = self.monotonic_list.fontMetrics().height() + 8
-
-        self.monotonic_list.setFixedHeight(
-            visible_rows * row_height
-            + self.monotonic_list.frameWidth() * 2
-            + 4
-        )
     def _add_monotonic_trigger(self) -> None:
         key = self.monotonic_combo.currentData()
         value = self.monotonic_delay.text().strip()
@@ -567,7 +563,7 @@ class TimerEditorPanel(QWidget):
                 "Enter a delay such as 5min or 1h.",
             )
             return
-        '''
+        
         if self.timespan_validator is None:
             QMessageBox.warning(
                 self,
@@ -593,7 +589,7 @@ class TimerEditorPanel(QWidget):
                 message,
             )
             return
-        '''
+        
     
         if (
             key in self._monotonic_values

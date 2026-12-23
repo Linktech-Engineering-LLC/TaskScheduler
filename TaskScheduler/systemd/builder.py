@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-12-21
+ Modified: 2026-12-23
  File: taskscheduler/systemd/builder.py
  Version: 1.0.0
  Description: Description of this module
@@ -116,6 +116,23 @@ def build_service_unit(
         # User / Group
         svc.user = service_section.entries.get("User", [None])[0]
         svc.group = service_section.entries.get("Group", [None])[0]
+
+        # Resource management
+        nice = service_section.entries.get("Nice", [None])[0]
+        cpu_weight = service_section.entries.get("CPUWeight", [None])[0]
+        io_weight = service_section.entries.get("IOWeight", [None])[0]
+
+        svc.nice = int(nice) if nice is not None else None
+        svc.cpu_weight = (
+            int(cpu_weight) if cpu_weight is not None else None
+        )
+        svc.io_weight = (
+            int(io_weight) if io_weight is not None else None
+        )
+
+        svc.memory_max = service_section.entries.get(
+            "MemoryMax", [None]
+        )[0]
 
         # Environment variables
         for env in service_section.entries.get("Environment", []):

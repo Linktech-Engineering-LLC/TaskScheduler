@@ -29,6 +29,10 @@ SUPPORTED_DIRECTIVES: dict[str, frozenset[str]] = {
         "Group",
         "WorkingDirectory",
         "Environment",
+        "Nice",
+        "CPUWeight",
+        "IOWeight",
+        "MemoryMax",
     }),
     "Timer": frozenset({
         "OnCalendar",

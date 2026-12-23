@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-22
+ Modified: 2026-12-23
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 from PythonTools.gui import ArchiveBrowserDialog, CommandConsole, QtLoggerMixin, center_on_active_monitor
 from PythonTools.sessions import BaseSession, LocalSession
-#from PythonTools.system.systemd import validate_timespan
+from PythonTools.system.systemd import validate_timespan
 
 from TaskScheduler import PROJECTNAME, VERSION
 
@@ -142,7 +142,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # --- Initial Dashboard Refresh ---
         self.refresh_dashboard()
-        # center_on_active_monitor(self)
+        center_on_active_monitor(self)
         self.logger.info("MainWindow UI constructed Successfully.")
 
         self._last_heartbeat = time.monotonic()
@@ -274,11 +274,11 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.systemd_view.validationRequested.connect(
             self.validate_systemd_calendar
         )
-        """
+        
         self.systemd_view.timespan_validator = (
             self.validate_systemd_timespan
         )
-        """
+        
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
 
@@ -572,12 +572,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
     def _create_sidebar(self):
 
-        self.logger.debug("_create_sidebar: start")
-
         users = self.user_service.get_users()
-        self.logger.debug(f"_create_sidebar: got {len(users)} users")
-
-        self.logger.debug("_create_sidebar: creating widget")
 
         self.sidebar = SidebarWidget(
             users=users,
@@ -586,7 +581,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             logctx=self.logctx,
         )
         self.active_scope.user = self.sidebar.user_selector.currentText() or self.active_scope.user
-        self.logger.debug("_create_sidebar: done")
     
     def cron_view_selection(self):
         #
@@ -662,7 +656,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             success,
             message,
         )
-    '''
+    
     def validate_systemd_timespan(
         self,
         value: str,
@@ -674,7 +668,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             self.active_session,
             value,
         )
-    '''
+    
     def _check_event_loop(self):
         now = time.monotonic()
 

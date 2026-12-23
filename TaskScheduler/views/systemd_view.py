@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-22
+ Modified: 2026-12-23
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
@@ -60,7 +60,7 @@ class SystemdView(QWidget):
         )
 
         super().__init__(parent)
-        #self.timespan_validator = None
+        self.timespan_validator = None
         self.build_ui()
         self._wire_signals()
         self.populate(
@@ -504,24 +504,17 @@ class SystemdView(QWidget):
     def new_systemd_task(self):
         sender = self.sender()
 
-        print(
-            "DEBUG: new_systemd_task sender:",
-            sender,
-            "objectName:",
-            sender.objectName() if sender else None,
-        )
-
         # Existing code follows
         dlg = SystemdJobEditor(self)
         dlg.timer_panel.set_edit_mode(False)
         dlg.validationRequested.connect(
             self.validationRequested.emit
         )
-        '''
+        
         dlg.timer_panel.timespan_validator = (
             self.timespan_validator
         )
-        '''
+        
         self._systemd_editor = dlg
 
         if dlg.exec():

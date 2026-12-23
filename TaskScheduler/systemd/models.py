@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-19
+ Modified: 2026-12-23
  File: taskscheduler/systemd/system_entry.py
  Version: 1.0.0
  Description: Description of this module
@@ -59,6 +59,12 @@ class SystemdServiceUnit:
     user: str | None = None
     group: str | None = None
 
+    # Resource management
+    nice: int | None = None
+    cpu_weight: int | None = None
+    io_weight: int | None = None
+    memory_max: str | None = None
+    
     # Preserve additional service directives.
     unsupported_directives: dict[str, list[str]] = field(
         default_factory=dict
