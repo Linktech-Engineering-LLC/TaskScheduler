@@ -6,13 +6,12 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-23
+ Modified: 2026-12-24
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
 """
 
-import traceback
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -33,6 +32,7 @@ from ..systemd import (
     check_cron_compatibility,
 )
 from ..ui.widgets import ActionPanel, SchedulerPanel
+
 
 class SystemdView(QWidget):
 

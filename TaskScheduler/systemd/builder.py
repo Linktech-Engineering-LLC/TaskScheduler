@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-12-23
+ Modified: 2026-12-24
  File: taskscheduler/systemd/builder.py
  Version: 1.0.0
  Description: Description of this module
@@ -134,6 +134,50 @@ def build_service_unit(
             "MemoryMax", [None]
         )[0]
 
+        # ------------------------------------------------------------
+        # Service execution options
+        # ------------------------------------------------------------
+
+        svc.restart = service_section.entries.get(
+            "Restart", [None]
+        )[0]
+
+        svc.restart_sec = service_section.entries.get(
+            "RestartSec", [None]
+        )[0]
+
+        svc.timeout_start_sec = service_section.entries.get(
+            "TimeoutStartSec", [None]
+        )[0]
+
+        svc.runtime_max_sec = service_section.entries.get(
+            "RuntimeMaxSec", [None]
+        )[0]
+
+        # ------------------------------------------------------------
+        # Output handling
+        # ------------------------------------------------------------
+
+        svc.standard_output = service_section.entries.get(
+            "StandardOutput", [None]
+        )[0]
+
+        svc.standard_error = service_section.entries.get(
+            "StandardError", [None]
+        )[0]
+
+        # ------------------------------------------------------------
+        # Additional execution commands
+        # ------------------------------------------------------------
+
+        svc.exec_start_pre = service_section.entries.get(
+            "ExecStartPre", []
+        ).copy()
+
+        svc.exec_start_post = service_section.entries.get(
+            "ExecStartPost", []
+        ).copy()
+
         # Environment variables
         for env in service_section.entries.get("Environment", []):
             if "=" in env:
@@ -161,6 +205,50 @@ def build_service_unit(
     
     return svc
 
+def merge_unit_sections(
+    base: ParsedUnitSection,
+    dropins: list[ParsedUnitFile],
+) -> ParsedUnitSection:
+    """
+    Merge a base unit section with matching drop-in sections.
+
+    Drop-in values override existing directives.
+    Comments are preserved.
+    """
+
+    merged = ParsedUnitSection(
+        name=base.name,
+        entries={
+            key: values.copy()
+            for key, values in base.entries.items()
+        },
+        comments_before=base.comments_before.copy(),
+        comments_inline={
+            key: values.copy()
+            for key, values in base.comments_inline.items()
+        },
+    )
+
+    for dropin in dropins:
+        section = dropin.sections.get(base.name)
+
+        if section is None:
+            continue
+
+        for key, values in section.entries.items():
+            merged.entries[key] = values.copy()
+
+        merged.comments_before.extend(
+            section.comments_before
+        )
+
+        for key, comments in section.comments_inline.items():
+            merged.comments_inline.setdefault(
+                key,
+                [],
+            ).extend(comments)
+
+    return merged
 
 def parse_systemd_unit(path: Path) -> ParsedUnitFile:
     sections: dict[str, ParsedUnitSection] = {}
@@ -223,39 +311,6 @@ def parse_dropins(paths: list[Path], logger=None) -> list[ParsedUnitFile]:
             if logger:
                 logger.error(f"Failed to parse drop-in {p}: {e}")
     return parsed
-
-
-def merge_timer_sections(
-    base: ParsedUnitSection, dropins: list[ParsedUnitFile]
-) -> ParsedUnitSection:
-    """
-    Merge base [Timer] section with drop-in [Timer] sections.
-    Drop-ins override keys but comments are merged.
-    """
-    merged = ParsedUnitSection(
-        name="Timer",
-        entries={k: v.copy() for k, v in base.entries.items()},
-        comments_before=base.comments_before.copy(),
-        comments_inline={k: v.copy() for k, v in base.comments_inline.items()},
-    )
-
-    for dropin in dropins:
-        sec = dropin.sections.get("Timer")
-        if not sec:
-            continue
-
-        # Override entries
-        for key, values in sec.entries.items():
-            merged.entries[key] = values.copy()
-
-        # Merge comments
-        merged.comments_before.extend(sec.comments_before)
-
-        for key, comments in sec.comments_inline.items():
-            merged.comments_inline.setdefault(key, []).extend(comments)
-
-    return merged
-
 
 def merge_file_comments(
     base: ParsedUnitFile, dropins: list[ParsedUnitFile]

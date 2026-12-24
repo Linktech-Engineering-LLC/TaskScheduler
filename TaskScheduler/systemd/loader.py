@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-12-19
+ Modified: 2026-12-24
  File: taskscheduler/systemd/loader.py
  Version: 1.0.0
  Description: Description of this module
@@ -19,7 +19,7 @@ from .builder import (
     build_service_unit,
     build_timer_unit,
     merge_file_comments,
-    merge_timer_sections,
+    merge_unit_sections,
     parse_dropins,
     parse_systemd_unit,
 )
@@ -58,7 +58,7 @@ def load_timer_unit(
         )
 
     # Merge timer sections
-    merged_timer = merge_timer_sections(base_timer_section, parsed_dropins)
+    merged_timer = merge_unit_sections(base_timer_section, parsed_dropins)
 
     # Build SystemdTimerUnit using merged timer section
     return build_timer_unit(name, parsed_base, merged_timer)
@@ -115,7 +115,7 @@ def load_systemd_task(
             name="Timer", entries={}, comments_before=[], comments_inline={}
         )
 
-    merged_timer = merge_timer_sections(base_timer_section, parsed_dropins)
+    merged_timer = merge_unit_sections(base_timer_section, parsed_dropins)
 
     # Merge file-level comments
     merged_file_comments = merge_file_comments(parsed_base, parsed_dropins)
@@ -210,7 +210,7 @@ def load_service_unit(
         )
 
     # Merge service sections
-    merged_service = merge_timer_sections(base_service_section, parsed_dropins)
+    merged_service = merge_unit_sections(base_service_section, parsed_dropins)
 
     # Build SystemdServiceUnit using merged service section
     return build_service_unit(name, parsed_base, merged_service)

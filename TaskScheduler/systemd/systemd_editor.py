@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-20
- Modified: 2026-12-22
+ Modified: 2026-12-24
  File: TaskScheduler/systemd/systemd_editor.py
  Version: 1.0.0
  Description: Description of this module
@@ -16,20 +16,21 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QHBoxLayout,
     QFormLayout,
     QGroupBox,
+    QHBoxLayout,
+    QLabel,
     QLineEdit,
+    QPlainTextEdit,
+    QSizePolicy,
     QSplitter,
     QVBoxLayout,
     QWidget,
-    QLabel,
-    QPlainTextEdit,
-    QSizePolicy
 )
 
 from .service_editor_panel import ServiceEditorPanel
 from .timer_editor_panel import TimerEditorPanel
+
 
 class SystemdJobEditor(QDialog):
 

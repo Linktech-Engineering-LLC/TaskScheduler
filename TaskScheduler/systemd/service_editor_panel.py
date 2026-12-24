@@ -6,16 +6,10 @@ Package: TaskScheduler
 File: TaskScheduler/systemd/service_editor_panel.py
 Description: Editor panel for systemd service unit configuration.
 """
-
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QRegularExpression
-from PySide6.QtGui import (
-    QIntValidator,
-    QRegularExpressionValidator,
-    QValidator,
-)
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -25,58 +19,15 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QSizePolicy,
     QStackedWidget,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
-    QHBoxLayout,
-    QPushButton,
-    QLabel,
-    QListWidget,
-    QListWidgetItem,
 )
+from PythonTools.gui import adjust_plain_text_height
 
+from .gui import RESOURCE_DEFINITIONS, SERVICE_OPTION_DEFINITIONS, ServiceParameterEditor
 from .models import SystemdServiceUnit
 
-from PythonTools.gui import (
-    adjust_plain_text_height, 
-    adjust_list_widget_height
-)
-
-RESOURCE_FIELDS = [
-    "Nice",
-    "CPUWeight",
-    "IOWeight",
-    "MemoryMax",
-]
-
-RESOURCE_LABELS = {
-    "Nice": "Process priority",
-    "CPUWeight": "CPU allocation weight",
-    "IOWeight": "I/O allocation weight",
-    "MemoryMax": "Memory limit",
-}
-
-RESOURCE_TOOLTIPS = {
-    "Nice": (
-        "Process scheduling priority.\n"
-        "Valid range: -20 to 19.\n"
-        "Lower values indicate higher priority."
-    ),
-    "CPUWeight": (
-        "Relative CPU allocation when services compete.\n"
-        "Valid range: 1 to 10000.\n"
-        "Default: 100."
-    ),
-    "IOWeight": (
-        "Relative block-device I/O allocation.\n"
-        "Valid range: 1 to 10000.\n"
-        "Default: 100."
-    ),
-    "MemoryMax": (
-        "Maximum memory available to the service.\n"
-        "Examples: 256M, 1G, infinity.\n"
-        "Exceeding the limit may terminate processes."
-    ),
-}
 SERVICE_TYPE_TOOLTIPS = {
     "simple": (
         "Starts the service process without waiting for "
@@ -206,129 +157,32 @@ class ServiceEditorPanel(QWidget):
         main.addWidget(service_group)
 
         # ------------------------------------------------------------
-        # Resource Management
+        # Service Parameter Tabs
         # ------------------------------------------------------------
 
-        self.resource_group = QGroupBox("Resource Management")
-        self.resource_group.setSizePolicy(
-            QSizePolicy.Policy.Preferred,
-            QSizePolicy.Policy.Maximum,
+        self.parameter_tabs = QTabWidget()
+
+        self.service_options_editor = ServiceParameterEditor(
+            SERVICE_OPTION_DEFINITIONS,
+            self,
         )
 
-        resource_outer = QVBoxLayout(self.resource_group)
-
-        self.resource_container = QWidget()
-        resource_layout = QVBoxLayout(self.resource_container)
-
-        # Directive selection
-        resource_row = QHBoxLayout()
-
-        self.resource_combo = QComboBox()
-
-        for key in RESOURCE_FIELDS:
-            label = RESOURCE_LABELS[key]
-
-            self.resource_combo.addItem(
-                f"{label} ({key})",
-                key,
-            )
-
-            index = self.resource_combo.count() - 1
-
-            self.resource_combo.setItemData(
-                index,
-                RESOURCE_TOOLTIPS[key],
-                Qt.ItemDataRole.ToolTipRole,
-            )
-
-        self.resource_combo.setToolTip(
-            "Select the resource directive to configure."
+        self.resource_editor = ServiceParameterEditor(
+            RESOURCE_DEFINITIONS,
+            self,
         )
 
-        self.resource_value = QLineEdit()
-        self.resource_value.setPlaceholderText("Enter value")
-
-        self.btn_resource_add = QPushButton("Add")
-
-        resource_row.addWidget(self.resource_combo, 3)
-        resource_row.addWidget(self.resource_value, 1)
-        resource_row.addWidget(self.btn_resource_add)
-
-        resource_layout.addLayout(resource_row)
-
-        # Configured resources
-        resource_layout.addWidget(
-            QLabel("Configured Resources:")
+        self.parameter_tabs.addTab(
+            self.service_options_editor,
+            "Service Options",
         )
 
-        self.resource_list = QListWidget()
-        self.resource_list.setSelectionMode(
-            QListWidget.SelectionMode.SingleSelection
+        self.parameter_tabs.addTab(
+            self.resource_editor,
+            "Resource Management",
         )
 
-        self.resource_list.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Fixed,
-        )
-        row_height = self.resource_list.fontMetrics().height() + 8
-
-        self.resource_list.setFixedHeight(
-            row_height * 3
-            + self.resource_list.frameWidth() * 2
-            + 4
-        )
-        resource_layout.addWidget(self.resource_list)
-
-        # Edit / Remove
-        action_row = QHBoxLayout()
-
-        self.btn_resource_edit = QPushButton("Edit")
-        self.btn_resource_remove = QPushButton("Remove")
-
-        self.btn_resource_edit.setEnabled(False)
-        self.btn_resource_remove.setEnabled(False)
-
-        action_row.addWidget(self.btn_resource_edit)
-        action_row.addWidget(self.btn_resource_remove)
-        action_row.addStretch()
-
-        resource_layout.addLayout(action_row)
-
-        resource_outer.addWidget(self.resource_container)
-
-        main.addWidget(self.resource_group)
-
-        # Internal state
-        self._resource_values: dict[str, str] = {}
-        self._editing_resource: str | None = None
-
-        # Signals
-        self.btn_resource_add.clicked.connect(
-            self._add_resource
-        )
-
-        self.btn_resource_edit.clicked.connect(
-            self._edit_resource
-        )
-
-        self.btn_resource_remove.clicked.connect(
-            self._remove_resource
-        )
-
-        self.resource_list.itemDoubleClicked.connect(
-            lambda _: self._edit_resource()
-        )
-
-        self.resource_list.itemSelectionChanged.connect(
-            self._update_resource_buttons
-        )
-
-        self.resource_combo.currentIndexChanged.connect(
-            lambda _: self._update_resource_input()
-        )
-
-        self._update_resource_input()
-        self._refresh_resource_list()
+        main.addWidget(self.parameter_tabs)
 
         # ------------------------------------------------------------
         # Environment
@@ -351,10 +205,6 @@ class ServiceEditorPanel(QWidget):
         # ------------------------------------------------------------
         # Service Configuration Tooltips
         # ------------------------------------------------------------
-
-        self.type_combo.setToolTip(
-            "Systemd service execution type."
-        )
 
         self.exec_start_single.setToolTip(
             "Command executed when the service starts.\n\n"
@@ -464,9 +314,6 @@ class ServiceEditorPanel(QWidget):
         # Resource Management
         # ------------------------------------------------------------
 
-        self._resource_values.clear()
-        self._editing_resource = None
-
         resources = {
             "Nice": service.nice,
             "CPUWeight": service.cpu_weight,
@@ -474,14 +321,32 @@ class ServiceEditorPanel(QWidget):
             "MemoryMax": service.memory_max,
         }
 
-        for directive, value in resources.items():
-            if value is not None:
-                self._resource_values[directive] = str(value)
+        self.resource_editor.set_values({
+            directive: str(value)
+            for directive, value in resources.items()
+            if value is not None
+        })
 
-        self.resource_value.clear()
-        self.btn_resource_add.setText("Add")
+        # ------------------------------------------------------------
+        # Service Options
+        # ------------------------------------------------------------
 
-        self._refresh_resource_list()
+        options = {
+            "Restart": service.restart,
+            "RestartSec": service.restart_sec,
+            "TimeoutStartSec": service.timeout_start_sec,
+            "RuntimeMaxSec": service.runtime_max_sec,
+            "StandardOutput": service.standard_output,
+            "StandardError": service.standard_error,
+            "ExecStartPre": service.exec_start_pre,
+            "ExecStartPost": service.exec_start_post,
+        }
+
+        self.service_options_editor.set_values({
+            directive: value
+            for directive, value in options.items()
+            if value is not None and value != []
+        })
 
         self.environment_edit.setPlainText(
             "\n".join(
@@ -552,26 +417,43 @@ class ServiceEditorPanel(QWidget):
         # ------------------------------------------------------------
         # Resource Management
         # ------------------------------------------------------------
-        nice = (
-            int(self._resource_values["Nice"])
-            if "Nice" in self._resource_values
-            else None
+
+        nice_value = self.resource_editor.get_scalar("Nice")
+        cpu_value = self.resource_editor.get_scalar("CPUWeight")
+        io_value = self.resource_editor.get_scalar("IOWeight")
+
+        nice = int(nice_value) if nice_value is not None else None
+        cpu_weight = int(cpu_value) if cpu_value is not None else None
+        io_weight = int(io_value) if io_value is not None else None
+
+        memory_max = self.resource_editor.get_scalar("MemoryMax")
+
+        # ------------------------------------------------------------
+        # Service Options
+        # ------------------------------------------------------------
+
+        restart = self.service_options_editor.get_scalar("Restart")
+        restart_sec = self.service_options_editor.get_scalar("RestartSec")
+        timeout_start_sec = self.service_options_editor.get_scalar(
+            "TimeoutStartSec"
+        )
+        runtime_max_sec = self.service_options_editor.get_scalar(
+            "RuntimeMaxSec"
+        )
+        standard_output = self.service_options_editor.get_scalar(
+            "StandardOutput"
+        )
+        standard_error = self.service_options_editor.get_scalar(
+            "StandardError"
+        )
+        exec_start_pre = self.service_options_editor.get_commands(
+            "ExecStartPre"
         )
 
-        cpu_weight = (
-            int(self._resource_values["CPUWeight"])
-            if "CPUWeight" in self._resource_values
-            else None
+        exec_start_post = self.service_options_editor.get_commands(
+            "ExecStartPost"
         )
-
-        io_weight = (
-            int(self._resource_values["IOWeight"])
-            if "IOWeight" in self._resource_values
-            else None
-        )
-
-        memory_max = self._resource_values.get("MemoryMax")
-
+                
         # ------------------------------------------------------------
         # Existing Service
         # ------------------------------------------------------------
@@ -588,6 +470,14 @@ class ServiceEditorPanel(QWidget):
                 cpu_weight=cpu_weight,
                 io_weight=io_weight,
                 memory_max=memory_max,
+                restart=restart,
+                restart_sec=restart_sec,
+                timeout_start_sec=timeout_start_sec,
+                runtime_max_sec=runtime_max_sec,
+                standard_output=standard_output,
+                standard_error=standard_error,
+                exec_start_pre=exec_start_pre,
+                exec_start_post=exec_start_post,
             )
 
         # ------------------------------------------------------------
@@ -607,6 +497,14 @@ class ServiceEditorPanel(QWidget):
             cpu_weight=cpu_weight,
             io_weight=io_weight,
             memory_max=memory_max,
+            restart=restart,
+            restart_sec=restart_sec,
+            timeout_start_sec=timeout_start_sec,
+            runtime_max_sec=runtime_max_sec,
+            standard_output=standard_output,
+            standard_error=standard_error,
+            exec_start_pre=exec_start_pre,
+            exec_start_post=exec_start_post,
         )
     def _service_type_changed(self, service_type: str) -> None:
 
@@ -703,237 +601,5 @@ class ServiceEditorPanel(QWidget):
             self.environment_edit,
             minimum_lines=1 if has_content else 2,
             maximum_lines=8,
-        )
-    def _resource_group_toggled(self, expanded: bool) -> None:
-        for child in self.resource_group.findChildren(QWidget):
-            if child is self.resource_group:
-                continue
-            child.setVisible(expanded)
-
-        self.resource_group.updateGeometry()
-    def _update_resource_input(self) -> None:
-        """Configure the value editor for the selected directive."""
-
-        directive = self.resource_combo.currentData()
-        validator: QValidator
-        
-        match directive:
-            case "Nice":
-                validator = QIntValidator(-20, 19, self)
-                placeholder = "-20 to 19"
-
-            case "CPUWeight" | "IOWeight":
-                validator = QIntValidator(1, 10000, self)
-                placeholder = "1 to 10000"
-
-            case "MemoryMax":
-                validator = QRegularExpressionValidator(
-                    QRegularExpression(r".*"),
-                    self,
-                )
-                placeholder = "e.g. 512M, 1G, infinity"
-
-            case _:
-                validator = QRegularExpressionValidator(
-                    QRegularExpression(r".*"),
-                    self,
-                )
-                placeholder = "Enter value"
-
-        self.resource_value.setValidator(validator)
-        self.resource_value.setPlaceholderText(placeholder)
-        self.resource_value.setToolTip(
-            RESOURCE_TOOLTIPS.get(directive, "")
-        )
-    def _add_resource(self) -> None:
-        """Add or update a resource directive."""
-
-        directive = self.resource_combo.currentData()
-        value = self.resource_value.text().strip()
-
-        if not directive:
-            return
-
-        if not value:
-            QMessageBox.warning(
-                self,
-                "Missing Resource Value",
-                f"Enter a value for {directive}.",
-            )
-            return
-
-        # Validate numeric directives.
-        if directive in ("Nice", "CPUWeight", "IOWeight"):
-            try:
-                number = int(value)
-            except ValueError:
-                QMessageBox.warning(
-                    self,
-                    "Invalid Resource Value",
-                    f"{directive} requires an integer.",
-                )
-                return
-
-            minimum, maximum = (
-                (-20, 19)
-                if directive == "Nice"
-                else (1, 10000)
-            )
-
-            if not minimum <= number <= maximum:
-                QMessageBox.warning(
-                    self,
-                    "Invalid Resource Value",
-                    (
-                        f"{directive} must be between "
-                        f"{minimum} and {maximum}."
-                    ),
-                )
-                return
-
-            value = str(number)
-
-        elif directive == "MemoryMax":
-            if value.lower() != "infinity":
-                import re
-
-                if not re.fullmatch(
-                    r"\d+(?:\.\d+)?[KMGTPE]?",
-                    value,
-                    re.IGNORECASE,
-                ):
-                    QMessageBox.warning(
-                        self,
-                        "Invalid Memory Limit",
-                        (
-                            "MemoryMax must be a valid memory size.\n\n"
-                            "Examples: 512M, 1G, infinity"
-                        ),
-                    )
-                    return
-
-        # Editing an existing directive.
-        if self._editing_resource is not None:
-            old_directive = self._editing_resource
-
-            if (
-                directive != old_directive
-                and directive in self._resource_values
-            ):
-                QMessageBox.warning(
-                    self,
-                    "Duplicate Resource",
-                    f"{directive} is already configured.",
-                )
-                return
-
-            if directive != old_directive:
-                self._resource_values.pop(old_directive, None)
-
-        # Adding a new directive.
-        elif directive in self._resource_values:
-            QMessageBox.warning(
-                self,
-                "Duplicate Resource",
-                (
-                    f"{directive} is already configured.\n\n"
-                    "Select it and use Edit to change its value."
-                ),
-            )
-            return
-
-        self._resource_values[directive] = value
-
-        self._editing_resource = None
-        self.btn_resource_add.setText("Add")
-        self.resource_value.clear()
-
-        self._refresh_resource_list()
-    def _edit_resource(self) -> None:
-        """Load the selected resource for editing."""
-
-        item = self.resource_list.currentItem()
-
-        if item is None:
-            return
-
-        directive = item.data(Qt.ItemDataRole.UserRole)
-
-        if directive not in self._resource_values:
-            return
-
-        index = self.resource_combo.findData(directive)
-
-        if index < 0:
-            return
-
-        self._editing_resource = directive
-
-        self.resource_combo.setCurrentIndex(index)
-        self.resource_value.setText(
-            self._resource_values[directive]
-        )
-
-        self.btn_resource_add.setText("Update")
-        self.resource_value.setFocus()
-        self.resource_value.selectAll()
-    def _remove_resource(self) -> None:
-        """Remove the selected resource directive."""
-
-        item = self.resource_list.currentItem()
-
-        if item is None:
-            return
-
-        directive = item.data(Qt.ItemDataRole.UserRole)
-
-        self._resource_values.pop(directive, None)
-
-        if self._editing_resource == directive:
-            self._editing_resource = None
-            self.btn_resource_add.setText("Add")
-            self.resource_value.clear()
-
-        self._refresh_resource_list()
-    def _update_resource_buttons(self) -> None:
-        """Update resource action button states."""
-
-        selected = self.resource_list.currentItem() is not None
-
-        self.btn_resource_edit.setEnabled(selected)
-        self.btn_resource_remove.setEnabled(selected)
-    def _refresh_resource_list(self) -> None:
-        """Refresh the configured resource display."""
-
-        self.resource_list.clear()
-
-        for directive in RESOURCE_FIELDS:
-            if directive not in self._resource_values:
-                continue
-
-            value = self._resource_values[directive]
-
-            item = QListWidgetItem(
-                f"{RESOURCE_LABELS[directive]}: "
-                f"{value} ({directive})"
-            )
-
-            item.setData(
-                Qt.ItemDataRole.UserRole,
-                directive,
-            )
-
-            item.setToolTip(
-                RESOURCE_TOOLTIPS.get(directive, "")
-            )
-
-            self.resource_list.addItem(item)
-
-        self._update_resource_buttons()
-    def _adjust_resource_list_height(self) -> None:
-        adjust_list_widget_height(
-            self.resource_list,
-            minimum_rows=1,
-            maximum_rows=4,
         )
     

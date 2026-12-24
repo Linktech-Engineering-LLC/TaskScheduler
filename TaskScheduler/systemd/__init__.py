@@ -6,13 +6,11 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-21
+ Modified: 2026-12-24
  File: taskscheduler/systemd/__init__.py
  Version: 1.0.0
  Description: Description of this module
 """
-
-from .compatibility import check_cron_compatibility
 
 from .builder import (
                       ScheduleBuilderDialog,
@@ -20,6 +18,7 @@ from .builder import (
                       build_timer_unit,
                       parse_systemd_unit,
 )
+from .compatibility import check_cron_compatibility
 from .discovery import (
                       discover_systemd_tasks,
                       list_systemd_timers,

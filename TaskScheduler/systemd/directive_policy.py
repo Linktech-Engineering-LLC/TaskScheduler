@@ -23,12 +23,25 @@ SUPPORTED_DIRECTIVES: dict[str, frozenset[str]] = {
         "Documentation",
     }),
     "Service": frozenset({
+        # Core configuration
         "Type",
         "ExecStart",
         "User",
         "Group",
         "WorkingDirectory",
         "Environment",
+
+        # Service execution options
+        "Restart",
+        "RestartSec",
+        "TimeoutStartSec",
+        "RuntimeMaxSec",
+
+        # Output handling
+        "StandardOutput",
+        "StandardError",
+
+        # Resource management
         "Nice",
         "CPUWeight",
         "IOWeight",
@@ -44,7 +57,6 @@ SUPPORTED_DIRECTIVES: dict[str, frozenset[str]] = {
         "WantedBy",
     }),
 }
-
 
 def find_unsupported_directives(
     sections: Mapping[str, Mapping[str, Sequence[str]]],

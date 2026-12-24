@@ -20,23 +20,22 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
-    QListWidget,
-    QListWidgetItem,
-    QSizePolicy,
 )
+from PythonTools.gui import adjust_plain_text_height
 
 from .builder import ScheduleBuilderDialog
 from .models import (
     SystemdScheduleDescriptor,
     SystemdTimerUnit,
 )
-
-from PythonTools.gui import adjust_plain_text_height
 
 MONOTONIC_FIELDS = (
     "OnBootSec",
