@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-24
+ Modified: 2026-12-25
  File: taskscheduler/systemd/__init__.py
  Version: 1.0.0
  Description: Description of this module
@@ -44,6 +44,7 @@ from .models import (
                       build_schedule_descriptor,
 )
 from .parsers import find_dropins, get_timer_runtime_metadata
+from .schedule_converter import schedule_to_oncalendar
 from .service_editor_panel import ServiceEditorPanel
 from .systemd_editor import SystemdJobEditor
 from .systemd_table import SystemdTableWidget
@@ -78,5 +79,6 @@ __all__ = [
                       "load_timer_unit",
                       "parse_systemd_unit",
                       "resolve_unit_path",
-                      "run_systemd"
+                      "run_systemd",
+                      "schedule_to_oncalendar"
 ]

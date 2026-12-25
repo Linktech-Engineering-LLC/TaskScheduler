@@ -6,11 +6,14 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-20
- Modified: 2026-12-24
+ Modified: 2026-12-25
  File: TaskScheduler/systemd/systemd_editor.py
  Version: 1.0.0
  Description: Description of this module
 """
+
+from pathlib import Path
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -21,6 +24,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QSizePolicy,
     QSplitter,
@@ -28,6 +32,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .models import (
+    SystemdScheduleDescriptor,
+    SystemdTask,
+)
 from .service_editor_panel import ServiceEditorPanel
 from .timer_editor_panel import TimerEditorPanel
 
@@ -210,4 +218,77 @@ class SystemdJobEditor(QDialog):
         self.timer_panel.validationRequested.connect(
             self.validationRequested.emit
         )
-    
+    def accept(self) -> None:
+        """Accept the dialog only when timer configuration is valid."""
+
+        if not self._validate_before_accept():
+            return
+
+        super().accept()
+    def get_systemd_task(self) -> SystemdTask:
+        """Build an unsaved SystemdTask from the editor."""
+
+        timer = self.timer_panel.get_timer()
+        service = self.service_panel.get_service()
+
+        name = self.name_edit.text().strip()
+        description = (
+            self.description_edit.toPlainText().strip() or None
+        )
+
+        timer.name = f"{name}.timer"
+        service.name = f"{name}.service"
+
+        timer.description = description
+        service.description = description
+
+        schedule = SystemdScheduleDescriptor(
+            calendar=timer.on_calendar.copy(),
+            calendar_comments=[],
+            monotonic=timer.monotonic.copy(),
+            monotonic_comments=[],
+            accuracy_sec=timer.accuracy_sec,
+            randomized_delay_sec=timer.randomized_delay_sec,
+            persistent=timer.persistent,
+            unit_state="enabled" if self.enabled_box.isChecked() else "disabled",
+            load_state="active" if self.active_box.isChecked() else "inactive",
+            fragment_path=Path(),
+            dropins=[],
+            source_path=None,
+            generated_by=None,
+            comments=[],
+            timer_section_comments=[],
+            schedule_comments={},
+        )
+
+        return SystemdTask(
+            timer=timer,
+            service=service,
+            schedule=schedule,
+        )
+        
+    def show_validation_result(
+        self,
+        success: bool,
+        message: str,
+    ) -> None:
+        """Forward calendar validation results to the timer panel."""
+
+        self.timer_panel.show_validation_result(
+            success,
+            message,
+        )    
+    def _validate_before_accept(self) -> bool:
+        """Validate timer configuration before accepting the dialog."""
+
+        valid, message = self.timer_panel.validate_timer_durations()
+
+        if not valid:
+            QMessageBox.warning(
+                self,
+                "Invalid Timer Configuration",
+                message,
+            )
+            return False
+
+        return True

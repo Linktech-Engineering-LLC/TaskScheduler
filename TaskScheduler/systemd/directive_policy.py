@@ -48,10 +48,29 @@ SUPPORTED_DIRECTIVES: dict[str, frozenset[str]] = {
         "MemoryMax",
     }),
     "Timer": frozenset({
+        # Calendar scheduling
         "OnCalendar",
+
+        # Monotonic scheduling
+        "OnBootSec",
+        "OnStartupSec",
+        "OnActiveSec",
+        "OnUnitActiveSec",
+        "OnUnitInactiveSec",
+
+        # Timer options
         "AccuracySec",
         "RandomizedDelaySec",
+        "RandomizedOffsetSec",
         "Persistent",
+        "FixedRandomDelay",
+        "OnClockChange",
+        "OnTimezoneChange",
+        "WakeSystem",
+        "RemainAfterElapse",
+
+        # Activated unit
+        "Unit",
     }),
     "Install": frozenset({
         "WantedBy",

@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-21
- Modified: 2026-12-21
+ Modified: 2026-12-25
  File: TaskScheduler/ui/widgets/schedule_editor.py
  Version: 1.0.0
  Description: Description of this module
@@ -123,6 +123,7 @@ class ScheduleEditorWidget(QWidget):
             )
 
             btn.setCheckable(True)
+            btn.toggled.connect(self._selection_changed)
 
             if field.expanding:
                 btn.setSizePolicy(
@@ -163,7 +164,6 @@ class ScheduleEditorWidget(QWidget):
             field.columns,
         )
 
-        btn.toggled.connect(self.schedule_changed.emit)
         group.buttons = buttons
 
         return group
@@ -338,4 +338,4 @@ class ScheduleEditorWidget(QWidget):
 
         self.hours_group.setEnabled(calendar)
         self.minutes_group.setEnabled(calendar)
-        
+            

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +37,7 @@ from .models import (
     SystemdScheduleDescriptor,
     SystemdTimerUnit,
 )
+from .schedule_converter import schedule_to_oncalendar
 
 MONOTONIC_FIELDS = (
     "OnBootSec",
@@ -105,9 +107,32 @@ class TimerEditorPanel(QWidget):
         ) = None
         
         self.build_ui()
+        self.adjustSize()
 
     def build_ui(self) -> None:
         main = QVBoxLayout(self)
+        main.setAlignment(Qt.AlignmentFlag.AlignTop)
+        
+        self.tabs = QTabWidget()
+        self.tabs.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred,
+        )
+
+        main.addWidget(self.tabs)
+
+        calendar_tab = QWidget()
+        calendar_tab_layout = QVBoxLayout(calendar_tab)
+
+        monotonic_tab = QWidget()
+        monotonic_tab_layout = QVBoxLayout(monotonic_tab)
+
+        options_tab = QWidget()
+        options_tab_layout = QVBoxLayout(options_tab)
+
+        self.tabs.addTab(calendar_tab, "Calendar")
+        self.tabs.addTab(monotonic_tab, "Monotonic")
+        self.tabs.addTab(options_tab, "Options")
 
         # ------------------------------------------------------------
         # Calendar Scheduling
@@ -167,7 +192,7 @@ class TimerEditorPanel(QWidget):
 
         calendar_layout.addLayout(builder_row)
 
-        main.addWidget(calendar_group)
+        calendar_tab_layout.addWidget(calendar_group)
 
         # ------------------------------------------------------------
         # Monotonic Scheduling
@@ -272,7 +297,7 @@ class TimerEditorPanel(QWidget):
 
         monotonic_layout.addLayout(action_row)
 
-        main.addWidget(monotonic_group)
+        monotonic_tab_layout.addWidget(monotonic_group)
 
         # Internal state
         self._monotonic_values: dict[str, str] = {}
@@ -318,6 +343,62 @@ class TimerEditorPanel(QWidget):
         self.delay_edit.setPlaceholderText("0")
         self.delay_edit.setToolTip("Add a randomized delay to scheduled activations.")
 
+        # ------------------------------------------------------------
+        # Additional Timer Options
+        # ------------------------------------------------------------
+
+        self.randomized_offset_edit = QLineEdit()
+        self.randomized_offset_edit.setPlaceholderText("e.g. 15min")
+        self.randomized_offset_edit.setToolTip(
+            "Apply a stable randomized offset to calendar scheduling."
+        )
+
+        self.fixed_random_delay_box = QCheckBox()
+        self.fixed_random_delay_box.setToolTip(
+            "Use a stable randomized delay for this timer."
+        )
+
+        self.clock_change_box = QCheckBox()
+        self.clock_change_box.setToolTip(
+            "Trigger the timer when the system clock changes."
+        )
+
+        self.timezone_change_box = QCheckBox()
+        self.timezone_change_box.setToolTip(
+            "Trigger the timer when the system timezone changes."
+        )
+
+        self.wake_system_box = QCheckBox()
+        self.wake_system_box.setToolTip(
+            "Allow the timer to wake the system from suspend."
+        )
+
+        self.remain_after_elapse_combo = QComboBox()
+        self.remain_after_elapse_combo.addItem(
+            "Default (systemd)",
+            None,
+        )
+        self.remain_after_elapse_combo.addItem(
+            "Yes",
+            True,
+        )
+        self.remain_after_elapse_combo.addItem(
+            "No",
+            False,
+        )
+        self.remain_after_elapse_combo.setToolTip(
+            "Control whether the timer remains loaded after elapsing."
+        )
+
+        self.activated_unit_edit = QLineEdit()
+        self.activated_unit_edit.setPlaceholderText(
+            "e.g. backup.service"
+        )
+        self.activated_unit_edit.setToolTip(
+            "Unit activated when this timer elapses. "
+            "Leave blank to use the matching service unit."
+        )
+
         options_layout.addRow(
             "Persistent:",
             self.persistent_box,
@@ -330,8 +411,42 @@ class TimerEditorPanel(QWidget):
             "RandomizedDelaySec:",
             self.delay_edit,
         )
+        options_layout.addRow(
+            "RandomizedOffsetSec:",
+            self.randomized_offset_edit,
+        )
 
-        main.addWidget(options_group)
+        options_layout.addRow(
+            "FixedRandomDelay:",
+            self.fixed_random_delay_box,
+        )
+
+        options_layout.addRow(
+            "OnClockChange:",
+            self.clock_change_box,
+        )
+
+        options_layout.addRow(
+            "OnTimezoneChange:",
+            self.timezone_change_box,
+        )
+
+        options_layout.addRow(
+            "WakeSystem:",
+            self.wake_system_box,
+        )
+
+        options_layout.addRow(
+            "RemainAfterElapse:",
+            self.remain_after_elapse_combo,
+        )
+
+        options_layout.addRow(
+            "Unit:",
+            self.activated_unit_edit,
+        )
+
+        options_tab_layout.addWidget(options_group)
 
         # ------------------------------------------------------------
         # Validation Preview
@@ -349,7 +464,7 @@ class TimerEditorPanel(QWidget):
 
         preview_layout.addWidget(self.preview)
 
-        main.addWidget(self.preview_group)
+        calendar_tab_layout.addWidget(self.preview_group)
 
         # Signals
         self.btn_builder.clicked.connect(
@@ -361,7 +476,18 @@ class TimerEditorPanel(QWidget):
         self.btn_validate.clicked.connect(
             self.request_validation
         )
-        main.addStretch()
+        calendar_group.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
+        monotonic_group.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
+        options_group.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
 
     def set_timer(
         self,
@@ -371,7 +497,7 @@ class TimerEditorPanel(QWidget):
         """
         Populate the scheduling controls from an existing timer.
         """
-
+        self.tabs.setCurrentIndex(0)
         self._timer = timer
         self._schedule = schedule
 
@@ -390,9 +516,40 @@ class TimerEditorPanel(QWidget):
         self.delay_edit.setText(
             timer.randomized_delay_sec or ""
         )
+        self.randomized_offset_edit.setText(
+            timer.randomized_offset_sec or ""
+        )
+
+        self.fixed_random_delay_box.setChecked(
+            timer.fixed_random_delay
+        )
+
+        self.clock_change_box.setChecked(
+            timer.on_clock_change
+        )
+
+        self.timezone_change_box.setChecked(
+            timer.on_timezone_change
+        )
+
+        self.wake_system_box.setChecked(
+            timer.wake_system
+        )
+
+        index = self.remain_after_elapse_combo.findData(
+            timer.remain_after_elapse
+        )
+
+        self.remain_after_elapse_combo.setCurrentIndex(
+            max(index, 0)
+        )
+
+        self.activated_unit_edit.setText(
+            timer.unit or ""
+        )
 
         self._monotonic_values = dict(
-            schedule.monotonic
+            timer.monotonic
         )
 
         self._editing_monotonic = None
@@ -412,20 +569,39 @@ class TimerEditorPanel(QWidget):
             return replace(
                 self._timer,
                 on_calendar=self.get_calendar(),
+                monotonic=self.get_monotonic(),
                 persistent=self.persistent_box.isChecked(),
                 accuracy_sec=self.accuracy_edit.text().strip() or None,
                 randomized_delay_sec=self.delay_edit.text().strip() or None,
+                randomized_offset_sec=(
+                    self.randomized_offset_edit.text().strip() or None
+                ),
+                fixed_random_delay=self.fixed_random_delay_box.isChecked(),
+                on_clock_change=self.clock_change_box.isChecked(),
+                on_timezone_change=self.timezone_change_box.isChecked(),
+                wake_system=self.wake_system_box.isChecked(),
+                remain_after_elapse=self.remain_after_elapse_combo.currentData(),
+                unit=self.activated_unit_edit.text().strip() or None,
             )
 
         return SystemdTimerUnit(
             name="",
             fragment_path=Path(),
             description=None,
-            unit=None,
             on_calendar=self.get_calendar(),
+            monotonic=self.get_monotonic(),
             persistent=self.persistent_box.isChecked(),
             accuracy_sec=self.accuracy_edit.text().strip() or None,
             randomized_delay_sec=self.delay_edit.text().strip() or None,
+            randomized_offset_sec=(
+                self.randomized_offset_edit.text().strip() or None
+            ),
+            fixed_random_delay=self.fixed_random_delay_box.isChecked(),
+            on_clock_change=self.clock_change_box.isChecked(),
+            on_timezone_change=self.timezone_change_box.isChecked(),
+            wake_system=self.wake_system_box.isChecked(),
+            remain_after_elapse=self.remain_after_elapse_combo.currentData(),
+            unit=self.activated_unit_edit.text().strip() or None,
         )
 
     def get_calendar(self) -> list[str]:
@@ -441,32 +617,30 @@ class TimerEditorPanel(QWidget):
     def request_validation(self) -> None:
         expressions = self.get_calendar()
 
+        self.preview_group.show()
+
         if not expressions:
             self.preview.setPlainText(
                 "No calendar expressions specified."
             )
             return
 
-        self.preview.setPlainText(
-            "Validating schedule..."
-        )
+        self.preview.setPlainText("Validating schedule...")
 
         self.validationRequested.emit(expressions)
-
+        
     def show_validation_result(
         self,
         success: bool,
         message: str,
     ) -> None:
+        """Display calendar validation results."""
+
         self.preview.setPlainText(message)
-
+        self.preview_group.show()
+    
     def open_schedule_builder(self) -> None:
-        """
-        Open the shared schedule-selection dialog.
-
-        Conversion is deliberately delegated to the existing
-        scheduler conversion logic.
-        """
+        """Open the schedule builder and append its calendar expressions."""
 
         dlg = ScheduleBuilderDialog(self)
 
@@ -475,15 +649,27 @@ class TimerEditorPanel(QWidget):
 
         selection = dlg.get_schedule()
 
-        QMessageBox.information(
-            self,
-            "Schedule Builder",
-            (
-                "Schedule selection captured.\n\n"
-                "Conversion to OnCalendar must be performed "
-                "by the scheduler conversion layer."
-            ),
+        try:
+            new_expressions = schedule_to_oncalendar(selection)
+
+        except (ValueError, IndexError) as exc:
+            QMessageBox.warning(
+                self,
+                "Invalid Schedule",
+                str(exc),
+            )
+            return
+
+        expressions = self.get_calendar()
+
+        for expression in new_expressions:
+            if expression not in expressions:
+                expressions.append(expression)
+
+        self.calendar_edit.setPlainText(
+            "\n".join(expressions)
         )
+        
     def set_edit_mode(self, editing: bool) -> None:
         """
         Show runtime information only when editing an existing timer.
@@ -670,4 +856,31 @@ class TimerEditorPanel(QWidget):
 
         self.btn_monotonic_edit.setEnabled(selected)
         self.btn_monotonic_remove.setEnabled(selected)
+    def validate_timer_durations(self) -> tuple[bool, str]:
+        """Validate configured timer duration fields."""
+
+        fields = {
+            "AccuracySec": self.accuracy_edit,
+            "RandomizedDelaySec": self.delay_edit,
+            "RandomizedOffsetSec": self.randomized_offset_edit,
+        }
+
+        if self.timespan_validator is None:
+            return False, "Systemd duration validation is not configured."
+
+        for directive, widget in fields.items():
+            value = widget.text().strip()
+
+            if not value:
+                continue
+
+            try:
+                valid, message = self.timespan_validator(value)
+            except Exception as exc:
+                return False, f"{directive}: {exc}"
+
+            if not valid:
+                return False, f"{directive}: {message}"
+
+        return True, ""
                     

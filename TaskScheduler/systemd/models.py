@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-24
+ Modified: 2026-12-25
  File: taskscheduler/systemd/system_entry.py
  Version: 1.0.0
  Description: Description of this module
@@ -89,17 +89,52 @@ class SystemdTimerUnit:
     name: str
     fragment_path: Path
 
+    # ------------------------------------------------------------
+    # Unit metadata
+    # ------------------------------------------------------------
     description: str | None = None
+
+    # ------------------------------------------------------------
+    # Calendar scheduling
+    # ------------------------------------------------------------
     on_calendar: list[str] = field(default_factory=list)
+
+    # ------------------------------------------------------------
+    # Monotonic scheduling
+    # ------------------------------------------------------------
+    monotonic: dict[str, str] = field(default_factory=dict)
+
+    # ------------------------------------------------------------
+    # Timer options
+    # ------------------------------------------------------------
     accuracy_sec: str | None = None
     randomized_delay_sec: str | None = None
+    randomized_offset_sec: str | None = None
+
     persistent: bool = False
+    fixed_random_delay: bool = False
+    on_clock_change: bool = False
+    on_timezone_change: bool = False
+    wake_system: bool = False
+    remain_after_elapse: bool | None = None
 
-    unit: str | None = None  # linked service name
+    # ------------------------------------------------------------
+    # Activated unit
+    # ------------------------------------------------------------
+    unit: str | None = None
 
+    # ------------------------------------------------------------
+    # Runtime information
+    # ------------------------------------------------------------
     next_run: str | None = None
     last_run: str | None = None
 
+    # ------------------------------------------------------------
+    # Preserve unsupported directives
+    # ------------------------------------------------------------
+    unsupported_directives: dict[str, list[str]] = field(
+        default_factory=dict
+    )
 
 @dataclass(slots=True)
 class CalendarSpec:

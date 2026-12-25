@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-05
- Modified: 2026-12-24
+ Modified: 2026-12-25
  File: taskscheduler/systemd/builder.py
  Version: 1.0.0
  Description: Description of this module
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from ..ui.widgets.schedule_editor import ScheduleEditorWidget
 from .directive_policy import SUPPORTED_DIRECTIVES
 from .models import (
+    MONOTONIC_KEYS,
     ParsedUnitFile,
     ParsedUnitSection,
     SystemdServiceUnit,
@@ -60,35 +61,116 @@ class ScheduleBuilderDialog(QDialog):
         self.schedule_editor.set_schedule(schedule)
         
 def build_timer_unit(
-    name: str, parsed: ParsedUnitFile, merged_timer: ParsedUnitSection
+    name: str,
+    parsed: ParsedUnitFile,
+    merged_timer: ParsedUnitSection,
 ) -> SystemdTimerUnit:
-    unit = SystemdTimerUnit(name=name, fragment_path=parsed.path)
+    """Build a timer model from merged systemd unit configuration."""
 
-    # Description from [Unit]
-    unit_section = parsed.sections.get("Unit")
-    if unit_section:
-        unit.description = unit_section.entries.get("Description", [None])[0]
-
-    # Calendar schedule
-    unit.on_calendar = merged_timer.entries.get("OnCalendar", [])
-
-    # Accuracy / jitter
-    unit.accuracy_sec = merged_timer.entries.get("AccuracySec", [None])[0]
-    unit.randomized_delay_sec = merged_timer.entries.get("RandomizedDelaySec", [None])[
-        0
-    ]
-
-    # Persistent flag
-    unit.persistent = (
-        merged_timer.entries.get("Persistent", ["false"])[0].lower() == "true"
+    unit = SystemdTimerUnit(
+        name=name,
+        fragment_path=parsed.path,
     )
 
-    # Linked service name (if present)
+    # ------------------------------------------------------------
+    # Unit metadata
+    # ------------------------------------------------------------
+    unit_section = parsed.sections.get("Unit")
+
     if unit_section:
-        unit.unit = merged_timer.entries.get("Unit", [None])[0]
+        unit.description = unit_section.entries.get(
+            "Description", [None]
+        )[0]
+
+    # ------------------------------------------------------------
+    # Calendar scheduling
+    # ------------------------------------------------------------
+    unit.on_calendar = merged_timer.entries.get(
+        "OnCalendar", []
+    ).copy()
+
+    # ------------------------------------------------------------
+    # Monotonic scheduling
+    # ------------------------------------------------------------
+    unit.monotonic = {
+        key: merged_timer.entries[key][0]
+        for key in MONOTONIC_KEYS
+        if merged_timer.entries.get(key)
+    }
+
+    # ------------------------------------------------------------
+    # Timer options
+    # ------------------------------------------------------------
+    unit.accuracy_sec = merged_timer.entries.get(
+        "AccuracySec", [None]
+    )[0]
+
+    unit.randomized_delay_sec = merged_timer.entries.get(
+        "RandomizedDelaySec", [None]
+    )[0]
+
+    unit.randomized_offset_sec = merged_timer.entries.get(
+        "RandomizedOffsetSec", [None]
+    )[0]
+
+    def optional_bool(key: str) -> bool | None:
+        values = merged_timer.entries.get(key)
+
+        if not values:
+            return None
+
+        return values[0].strip().lower() in (
+            "yes", "true", "1", "on"
+        )
+
+    unit.persistent = optional_bool("Persistent") or False
+    unit.fixed_random_delay = (
+        optional_bool("FixedRandomDelay") or False
+    )
+    unit.on_clock_change = (
+        optional_bool("OnClockChange") or False
+    )
+    unit.on_timezone_change = (
+        optional_bool("OnTimezoneChange") or False
+    )
+    unit.wake_system = optional_bool("WakeSystem") or False
+
+    unit.remain_after_elapse = optional_bool(
+        "RemainAfterElapse"
+    )
+
+    # ------------------------------------------------------------
+    # Activated unit
+    # ------------------------------------------------------------
+    unit.unit = merged_timer.entries.get(
+        "Unit", [None]
+    )[0]
+
+    # ------------------------------------------------------------
+    # Preserve unsupported directives
+    # ------------------------------------------------------------
+    supported = {
+        "OnCalendar",
+        *MONOTONIC_KEYS,
+        "AccuracySec",
+        "RandomizedDelaySec",
+        "RandomizedOffsetSec",
+        "Persistent",
+        "FixedRandomDelay",
+        "OnClockChange",
+        "OnTimezoneChange",
+        "WakeSystem",
+        "RemainAfterElapse",
+        "Unit",
+    }
+
+    for directive, values in merged_timer.entries.items():
+        if directive not in supported:
+            unit.unsupported_directives[
+                f"Timer.{directive}"
+            ] = values.copy()
 
     return unit
-
 
 def build_service_unit(
     name: str, parsed: ParsedUnitFile, merged_service: ParsedUnitSection
