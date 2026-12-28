@@ -138,6 +138,38 @@ SERVICE_OPTION_DEFINITIONS: dict[str, dict[str, Any]] = {
         "type": "commands",
     },
 }
+UNIT_DEFINITIONS: dict[str, dict[str, Any]] = {
+    "Documentation": {
+        "label": "Documentation",
+        "tooltip": "Documentation references for this unit.",
+        "type": "value_list",
+    },
+    "Requires": {
+        "label": "Required units",
+        "tooltip": "Units required for this service.",
+        "type": "value_list",
+    },
+    "Wants": {
+        "label": "Wanted units",
+        "tooltip": "Units started when this service starts.",
+        "type": "value_list",
+    },
+    "After": {
+        "label": "Start after",
+        "tooltip": "Units that must be ordered before this service.",
+        "type": "value_list",
+    },
+    "Before": {
+        "label": "Start before",
+        "tooltip": "Units that must be ordered after this service.",
+        "type": "value_list",
+    },
+    "Conflicts": {
+        "label": "Conflicting units",
+        "tooltip": "Units that cannot remain active alongside this service.",
+        "type": "value_list",
+    },
+}
 class ServiceParameterEditor(QWidget):
     """
     Reusable editor for a defined set of service parameters.
@@ -171,6 +203,7 @@ class ServiceParameterEditor(QWidget):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
+        layout.setSpacing(6)
 
         # Directive selection
         selection_row = QHBoxLayout()
@@ -216,7 +249,7 @@ class ServiceParameterEditor(QWidget):
         selection_row.addWidget(self.btn_add)
 
         layout.addLayout(selection_row)
-
+        layout.addStretch()
         # Configured directives
         layout.addWidget(QLabel("Configured Parameters:"))
 
@@ -229,10 +262,15 @@ class ServiceParameterEditor(QWidget):
             self.parameter_list.fontMetrics().height() + 8
         )
 
-        self.parameter_list.setFixedHeight(
+        self.parameter_list.setMinimumHeight(
             row_height * 3
             + self.parameter_list.frameWidth() * 2
             + 4
+        )
+
+        self.parameter_list.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
         )
 
         layout.addWidget(self.parameter_list)
@@ -355,7 +393,46 @@ class ServiceParameterEditor(QWidget):
     # ------------------------------------------------------------
     # Value editor
     # ------------------------------------------------------------
+    def _add_unit_value(
+        self,
+        directive: str,
+        value: str,
+    ) -> None:
+        """
+        Add a Units directive value.
 
+        Multiple values per directive are allowed.
+        Duplicate values within the same directive are rejected.
+        """
+
+        value = value.strip()
+
+        if not value:
+            QMessageBox.warning(
+                self,
+                "Invalid Value",
+                "A value is required.",
+            )
+            return
+
+        existing = self._values.get(directive, [])
+
+        if isinstance(existing, str):
+            existing = [existing]
+
+        if value in existing:
+            QMessageBox.warning(
+                self,
+                "Duplicate Value",
+                f"{directive} already contains '{value}'.",
+            )
+            return
+
+        self._values[directive] = [*existing, value]
+
+        self.value_edit.clear()
+        self._refresh_list()
+    
     def _update_value_editor(self) -> None:
         directive = self.directive_combo.currentData()
 
@@ -544,6 +621,12 @@ class ServiceParameterEditor(QWidget):
         if directive is None:
             return
         definition = self.definitions[directive]
+        if definition.get("type") == "value_list":
+            self._add_unit_value(
+                directive,
+                self.value_edit.text(),
+            )
+            return
 
         if definition.get("type") == "commands":
             existing = self._values.get(directive, [])

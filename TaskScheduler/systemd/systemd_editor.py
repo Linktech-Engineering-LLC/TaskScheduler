@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-20
- Modified: 2026-12-25
+ Modified: 2026-12-28
  File: TaskScheduler/systemd/systemd_editor.py
  Version: 1.0.0
  Description: Description of this module
@@ -49,7 +49,7 @@ class SystemdJobEditor(QDialog):
 
         self.setWindowTitle("Systemd Task Editor")
         self.setMinimumWidth(1150)
-
+        self.resize(1150, 540)
         main = QVBoxLayout(self)
 
         # --------------------------------------------------
@@ -187,6 +187,9 @@ class SystemdJobEditor(QDialog):
 
         self.service_panel = ServiceEditorPanel(self)
         self.timer_panel = TimerEditorPanel(self)
+
+        # Current implementation supports user-level services.
+        self.service_panel.set_scope(user_scope=True)
 
         splitter.addWidget(self.service_panel)
         splitter.addWidget(self.timer_panel)

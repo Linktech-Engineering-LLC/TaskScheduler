@@ -111,12 +111,11 @@ class TimerEditorPanel(QWidget):
 
     def build_ui(self) -> None:
         main = QVBoxLayout(self)
-        main.setAlignment(Qt.AlignmentFlag.AlignTop)
         
         self.tabs = QTabWidget()
         self.tabs.setSizePolicy(
             QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Expanding,
         )
 
         main.addWidget(self.tabs)
@@ -192,7 +191,10 @@ class TimerEditorPanel(QWidget):
 
         calendar_layout.addLayout(builder_row)
 
-        calendar_tab_layout.addWidget(calendar_group)
+        calendar_tab_layout.addWidget(
+            calendar_group,
+            alignment=Qt.AlignmentFlag.AlignTop,
+        )
 
         # ------------------------------------------------------------
         # Monotonic Scheduling
@@ -274,7 +276,7 @@ class TimerEditorPanel(QWidget):
         self.monotonic_list.setFixedHeight(
             row_height * 3
             + self.monotonic_list.frameWidth() * 2
-            + 4
+            + 8
         )
 
         self.monotonic_list.setVerticalScrollBarPolicy(
@@ -297,7 +299,12 @@ class TimerEditorPanel(QWidget):
 
         monotonic_layout.addLayout(action_row)
 
-        monotonic_tab_layout.addWidget(monotonic_group)
+        monotonic_tab_layout.addWidget(
+            monotonic_group,
+            alignment=Qt.AlignmentFlag.AlignTop,
+        )
+
+        monotonic_tab_layout.addStretch()
 
         # Internal state
         self._monotonic_values: dict[str, str] = {}
@@ -446,7 +453,12 @@ class TimerEditorPanel(QWidget):
             self.activated_unit_edit,
         )
 
-        options_tab_layout.addWidget(options_group)
+        options_tab_layout.addWidget(
+            options_group,
+            alignment=Qt.AlignmentFlag.AlignTop,
+        )
+
+        options_tab_layout.addStretch()
 
         # ------------------------------------------------------------
         # Validation Preview
@@ -465,7 +477,7 @@ class TimerEditorPanel(QWidget):
         preview_layout.addWidget(self.preview)
 
         calendar_tab_layout.addWidget(self.preview_group)
-
+        calendar_tab_layout.addStretch()
         # Signals
         self.btn_builder.clicked.connect(
             self.open_schedule_builder

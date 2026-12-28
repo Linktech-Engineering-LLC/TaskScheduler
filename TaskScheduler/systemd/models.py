@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-25
+ Modified: 2026-12-28
  File: taskscheduler/systemd/system_entry.py
  Version: 1.0.0
  Description: Description of this module
@@ -58,6 +58,18 @@ class SystemdServiceUnit:
     type: str | None = None
     user: str | None = None
     group: str | None = None
+
+    # ------------------------------------------------------------
+    # Unit configuration
+    # ------------------------------------------------------------
+
+    documentation: list[str] = field(default_factory=list)
+
+    requires: list[str] = field(default_factory=list)
+    wants: list[str] = field(default_factory=list)
+    after: list[str] = field(default_factory=list)
+    before: list[str] = field(default_factory=list)
+    conflicts: list[str] = field(default_factory=list)
 
     # Resource management
     nice: int | None = None

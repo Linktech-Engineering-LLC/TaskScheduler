@@ -25,7 +25,12 @@ from PySide6.QtWidgets import (
 )
 from PythonTools.gui import adjust_plain_text_height
 
-from .gui import RESOURCE_DEFINITIONS, SERVICE_OPTION_DEFINITIONS, ServiceParameterEditor
+from .gui import (
+    RESOURCE_DEFINITIONS,
+    SERVICE_OPTION_DEFINITIONS,
+    UNIT_DEFINITIONS,
+    ServiceParameterEditor,
+)
 from .models import SystemdServiceUnit
 
 SERVICE_TYPE_TOOLTIPS = {
@@ -77,6 +82,53 @@ class ServiceEditorPanel(QWidget):
 
     def build_ui(self) -> None:
         main = QVBoxLayout(self)
+
+        self.service_tabs = QTabWidget()
+
+        main.addWidget(self.service_tabs)
+
+        # Configuration
+        configuration_tab = QWidget()
+        configuration_layout = QVBoxLayout(configuration_tab)
+
+        # Units
+        units_tab = QWidget()
+        units_layout = QVBoxLayout(units_tab)
+        self.unit_editor = ServiceParameterEditor(
+            UNIT_DEFINITIONS,
+            self,
+        )
+        self.unit_editor.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
+        row_height = (
+            self.unit_editor.parameter_list.fontMetrics().height() + 8
+        )
+
+        self.unit_editor.parameter_list.setFixedHeight(
+            row_height * 4
+            + self.unit_editor.parameter_list.frameWidth() * 2
+            + 4
+        )
+        units_layout.addWidget(
+            self.unit_editor,
+            alignment=Qt.AlignmentFlag.AlignTop,
+        )
+
+        units_layout.addStretch()
+
+        # Service
+        service_tab = QWidget()
+        service_tab_layout = QVBoxLayout(service_tab)
+
+        # Resource
+        resource_tab = QWidget()
+        resource_tab_layout = QVBoxLayout(resource_tab)
+
+        # Environment
+        environment_tab = QWidget()
+        environment_tab_layout = QVBoxLayout(environment_tab)
 
         # ------------------------------------------------------------
         # Service Configuration
@@ -141,6 +193,16 @@ class ServiceEditorPanel(QWidget):
 
         self.user_edit = QLineEdit()
         self.group_edit = QLineEdit()
+        # User-level services run under the user systemd manager.
+        # These fields will be enabled when system-level support is added.
+
+        self.user_edit.setToolTip(
+            "User selection is available for system-level services."
+        )
+
+        self.group_edit.setToolTip(
+            "Group selection is available for system-level services."
+        )
 
         service_layout.addRow("Type:", self.type_combo)
         service_layout.addRow(
@@ -154,7 +216,8 @@ class ServiceEditorPanel(QWidget):
         service_layout.addRow("User:", self.user_edit)
         service_layout.addRow("Group:", self.group_edit)
 
-        main.addWidget(service_group)
+        configuration_layout.addWidget(service_group)
+        configuration_layout.addStretch()
 
         # ------------------------------------------------------------
         # Service Parameter Tabs
@@ -166,23 +229,50 @@ class ServiceEditorPanel(QWidget):
             SERVICE_OPTION_DEFINITIONS,
             self,
         )
+        # Display up to eight service parameters without scrolling.
+        parameter_list = self.service_options_editor.parameter_list
+
+        row_height = (
+            parameter_list.fontMetrics().lineSpacing() + 3
+        )
+
+        parameter_list.setFixedHeight(
+            row_height * 6
+            + parameter_list.frameWidth() * 2
+            + 4
+        )
 
         self.resource_editor = ServiceParameterEditor(
             RESOURCE_DEFINITIONS,
             self,
         )
+        # Size the Resource list for four configured parameters.
+        parameter_list = self.resource_editor.parameter_list
 
-        self.parameter_tabs.addTab(
+        row_height = parameter_list.fontMetrics().lineSpacing() + 3
+
+        parameter_list.setFixedHeight(
+            row_height * 4
+            + parameter_list.frameWidth() * 2
+            + 4
+        )
+
+        self.service_options_editor.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
+
+        service_tab_layout.addWidget(
             self.service_options_editor,
-            "Service Options",
+            alignment=Qt.AlignmentFlag.AlignTop,
         )
 
-        self.parameter_tabs.addTab(
+        service_tab_layout.addStretch()
+
+        resource_tab_layout.addWidget(
             self.resource_editor,
-            "Resource Management",
+            alignment=Qt.AlignmentFlag.AlignTop,
         )
-
-        main.addWidget(self.parameter_tabs)
 
         # ------------------------------------------------------------
         # Environment
@@ -248,7 +338,8 @@ class ServiceEditorPanel(QWidget):
 
         environment_layout.addWidget(self.environment_edit)
 
-        main.addWidget(environment_group)
+        environment_tab_layout.addWidget(environment_group)
+        environment_tab_layout.addStretch()
 
         self.type_combo.currentTextChanged.connect(
             self._service_type_changed
@@ -256,8 +347,47 @@ class ServiceEditorPanel(QWidget):
         self._service_type_changed(
             self.type_combo.currentText()
         )
-        main.addStretch()
+        # ------------------------------------------------------------
+        # Service Editor Tabs
+        # ------------------------------------------------------------
 
+        self.service_tabs.addTab(
+            configuration_tab,
+            "Configuration",
+        )
+
+        self.service_tabs.addTab(
+            units_tab,
+            "Units",
+        )
+
+        self.service_tabs.addTab(
+            service_tab,
+            "Service",
+        )
+
+        self.service_tabs.addTab(
+            resource_tab,
+            "Resource",
+        )
+
+        self.service_tabs.addTab(
+            environment_tab,
+            "Environment",
+        )
+
+        self.service_tabs.setCurrentIndex(0)
+    def set_scope(self, user_scope: bool) -> None:
+        """
+        Configure controls according to systemd scope.
+
+        user_scope=True  -> user-level service
+        user_scope=False -> system-level service
+        """
+
+        self.user_edit.setEnabled(not user_scope)
+        self.group_edit.setEnabled(not user_scope)
+    
     def set_service(
         self,
         service: SystemdServiceUnit,
