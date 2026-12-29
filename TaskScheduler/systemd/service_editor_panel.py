@@ -2,9 +2,14 @@
 # Copyright (c) 2026 Leon McClatchey, Linktech Engineering LLC
 
 """
-Package: TaskScheduler
-File: TaskScheduler/systemd/service_editor_panel.py
-Description: Editor panel for systemd service unit configuration.
+ Package: TaskScheduler
+ Author: Leon McClatchey
+ Company: Linktech Engineering LLC
+ Created: 2026-12-29
+ Modified: 2026-12-29
+ File: TaskScheduler/systemd/service_editor_panel.py
+ Version: 1.0.0
+ Description: Editor panel for systemd service unit configuration.
 """
 from dataclasses import replace
 from pathlib import Path

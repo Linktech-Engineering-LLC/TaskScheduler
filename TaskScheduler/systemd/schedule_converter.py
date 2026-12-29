@@ -2,7 +2,14 @@
 # Copyright (c) 2026 Leon McClatchey, Linktech Engineering LLC
 
 """
-Convert shared schedule selections into systemd calendar expressions.
+ Package: TaskScheduler
+ Author: Leon McClatchey
+ Company: Linktech Engineering LLC
+ Created: 2026-12-29
+ Modified: 2026-12-29
+ File: TaskScheduler/systemd/schedule_converter.py
+ Version: 1.0.0
+ Description: Convert shared schedule selections into systemd calendar expressions.
 """
 
 from TaskScheduler.models import ScheduleSelection

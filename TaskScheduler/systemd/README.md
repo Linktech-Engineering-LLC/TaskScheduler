@@ -30,6 +30,8 @@ Systemd functionality is implemented independently of cron while maintaining a c
 
 Detailed technical documentation is maintained in the docs/ directory.
 
+---
+
 ## 2. Purpose
 
 The Systemd subsystem provides the foundation for managing systemd-based scheduled tasks within TaskScheduler.
@@ -46,6 +48,8 @@ Its primary responsibilities include:
 The subsystem is designed to support both user-level and system-level systemd management.
 
 Initial development focuses on user-level services and timers.
+
+---
 
 ## 3. Architecture
 
@@ -72,6 +76,8 @@ The architecture emphasizes:
 * Separation of GUI presentation from systemd operations
 
 Detailed architectural documentation is maintained under docs/.
+
+---
 
 ## 4. Package Structure
 
@@ -109,6 +115,8 @@ Python-generated cache directories are excluded.
 
 The gui/ directory maintains its own README and documentation hierarchy.
 
+---
+
 ## 5. Core Components
 
 The following modules provide the primary Systemd integration functionality.
@@ -143,6 +151,8 @@ These modules participate in the Systemd editing workflow.
 
 Their detailed behavior, validation rules, and interface responsibilities should be documented separately from this package index.
 
+---
+
 ## 6. GUI Integration
 
 The Systemd subsystem provides graphical interfaces for viewing, interpreting, and editing systemd resources.
@@ -160,6 +170,8 @@ GUI-specific documentation is maintained independently within the GUI package.
 See: [gui/README.md](gui/README.md)
 
 The GUI documentation covers interface organization, component responsibilities, interaction workflows, and presentation behavior.
+
+---
 
 ## 7. Implementation Status
 
@@ -193,6 +205,8 @@ Planned enhancements include:
 * Additional service and timer lifecycle operations
 
 Implementation status should be updated as capabilities are completed and validated.
+
+---
 
 ## 8. Documentation
 
