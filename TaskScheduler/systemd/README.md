@@ -1,330 +1,232 @@
 # Systemd
 
-**Suite:** TaskScheduler  
-**Author:** Leon McClatchey, Linktech Engineering LLC  
-**License:** MIT  
-**Requires:** PythonTools, systemd  
-**Last Updated:** 2026-12-08
-
----
+**Title:** Systemd Integration
+**Suite:** TaskScheduler
+**Maintainer:** Leon McClatchey, Linktech Engineering LLC
+**License:** MIT
+**Requires:** PythonTools, systemd
+**Status:** Active Development
+**Last Updated:** 2026-12-29
 
 ## Table of Contents
-
 1. [Overview](#1-overview)
 2. [Purpose](#2-purpose)
 3. [Architecture](#3-architecture)
-4. [Package Structure](#4-package-structure)
-5. [Core Components](#5-core-components)
-6. [GUI Components](#6-gui-components)
-7. [Data Models](#7-data-models)
-8. [Architectural Boundaries](#8-architectural-boundaries)
-9. [Architectural Invariants](#9-architectural-invariants)
-10. [Implementation Notes](#10-implementation-notes)
-11. [Documentation](#11-documentation)
-
----
+4. [Package-structure](#4-package-structure)
+5. [Core-components](#5-core-components)
+6. [Gui-integration](#6-gui-integration)
+7. [Implementation-status](#7-implementation-status)
+8. [Documentation](#8-documentation)
 
 ## 1. Overview
 
-The systemd package provides Systemd timer discovery, loading, parsing, visualization, and user interface support for TaskScheduler.
+The Systemd package provides integration between TaskScheduler and the Linux systemd service manager.
 
-The package converts native Systemd configuration into strongly typed TaskScheduler models suitable for presentation, management, and future editing operations.
+It supports the discovery, loading, parsing, modeling, and interpretation of systemd services and timers.
 
-Systemd support is implemented independently from cron support while maintaining a consistent scheduler user experience.
+The subsystem also provides configuration editing and schedule visualization capabilities through its associated GUI components.
 
----
+Systemd functionality is implemented independently of cron while maintaining a consistent scheduler management experience within TaskScheduler.
+
+Detailed technical documentation is maintained in the docs/ directory.
 
 ## 2. Purpose
 
-The purpose of the systemd package is to provide:
+The Systemd subsystem provides the foundation for managing systemd-based scheduled tasks within TaskScheduler.
 
-* Timer discovery
-* Service discovery
-* Unit loading
-* Schedule interpretation
-* Schedule visualization
-* Strongly typed scheduler models
-* User interface integration
+Its primary responsibilities include:
+* Discovering systemd services and timers
+* Loading and parsing unit configurations
+* Converting native configuration into structured application models
+* Interpreting calendar and monotonic timer schedules
+* Supporting service and timer configuration editing
+* Providing schedule visualization
+* Integrating systemd functionality with the TaskScheduler GUI
 
-The package serves as the primary Systemd integration layer for TaskScheduler.
+The subsystem is designed to support both user-level and system-level systemd management.
 
----
+Initial development focuses on user-level services and timers.
 
 ## 3. Architecture
 
-The Systemd subsystem operates between operating system resources and user interface components.
+The Systemd subsystem separates operating system interaction, configuration processing, application models, and user interface responsibilities.
 
-```text
-systemd
-    ↓
-Discovery
-    ↓
-Loader
-    ↓
-Builder
-    ↓
-Models
-    ↓
-SystemdManager
-    ↓
-SystemdView
-```
+Its primary architectural layers are:
 
-The package is responsible for converting Systemd resources into reusable application models.
+| Layer | Responsibility |
+| *--- | *--- |
+| Discovery | Identify available systemd services and timers |
+| Loading |	Retrieve systemd unit configurations |
+| Parsing |	Interpret native unit file contents |
+| Conversion | Translate schedule and configuration representations |
+| Models | Represent systemd resources as structured application objects |
+| Editing |	Support configuration editing workflows |
+| GUI |	Present and manage systemd resources |
 
----
+The architecture emphasizes:
+* Separation of concerns
+* Strongly typed models
+* Preservation of existing configuration
+* Isolation from cron-specific functionality
+* Reusable configuration processing
+* Separation of GUI presentation from systemd operations
+
+Detailed architectural documentation is maintained under docs/.
 
 ## 4. Package Structure
 
-```text
-systemd
-├── gui
-│   ├── monotonic_visualizer_widget.py
-│   ├── systemd_tasks_window.py
-│   └── visualizer_widget.py
+The current package organization is:
+```Plain Text
+systemd/
+├── docs/
+├── gui/
 │
-├── docs
-│
+├── __init__.py
 ├── builder.py
+├── calendar_converter.py
+├── compatibility.py
+├── directive_policy.py
 ├── discovery.py
 ├── loader.py
 ├── models.py
-├── visualizer.py
+├── parsers.py
+├── schedule_converter.py
+├── service_editor_panel.py
+├── systemd_editor.py
+├── systemd_table.py
+├── timer_editor_panel.py
+│
 └── README.md
 ```
 
----
+Python-generated cache directories are excluded.
+
+| Directory | Responsibilities |
+| *--- | *--- |
+| Directory | Responsibility |
+| docs/ | Detailed Systemd subsystem documentation |
+| gui/ | Systemd-specific GUI components and associated documentation |
+
+The gui/ directory maintains its own README and documentation hierarchy.
 
 ## 5. Core Components
 
-### discovery.py
+The following modules provide the primary Systemd integration functionality.
 
-Handles discovery of available timers and services.
+| Module | Responsibility |
+| *--- | *--- |
+| __init__.py |	Package initialization |
+| builder.py | Construction of structured Systemd application models |
+| calendar_converter.py | Conversion and interpretation of calendar schedules |
+| compatibility.py | Compatibility support for Systemd integration |
+| directive_policy.py |	Directive configuration policies and constraints |
+| discovery.py | Discovery of systemd services and timers |
+| loader.py	| Loading of systemd unit configurations |
+| models.py | Structured models representing systemd resources |
+| parsers.py | Parsing of native systemd configuration |
+| schedule_converter.py	| Conversion of schedule representations |
 
-Responsibilities include:
+Detailed descriptions, implementation considerations, and architectural constraints belong in the corresponding documents under docs/.
 
-* Timer enumeration
-* Service enumeration
-* Unit discovery
-* Systemd resource identification
+### Configuration and Editing Components
 
-### loader.py
+The package also contains modules supporting configuration editing and presentation.
 
-Loads and parses timer and service configuration.
+| Module | Responsibility |
+| *--- | *--- |
+| service_editor_panel.py |	Service configuration editing interface |
+| systemd_editor.py | Systemd configuration editor |
+| systemd_table.py | Tabular presentation of systemd resources |
+| timer_editor_panel.py | Timer configuration editing interface |
 
-Responsibilities include:
+These modules participate in the Systemd editing workflow.
 
-* Unit loading
-* Timer parsing
-* Service parsing
-* Configuration extraction
+Their detailed behavior, validation rules, and interface responsibilities should be documented separately from this package index.
 
-### builder.py
+## 6. GUI Integration
 
-Constructs higher-level Systemd models from parsed configuration data.
+The Systemd subsystem provides graphical interfaces for viewing, interpreting, and editing systemd resources.
 
-Responsibilities include:
+GUI functionality includes:
+* Service and timer presentation
+* Service configuration editing
+* Timer configuration editing
+* Directive selection and management
+* Schedule visualization
+* Configuration validation feedback
 
-* Model construction
-* Relationship assembly
-* Schedule integration
+GUI-specific documentation is maintained independently within the GUI package.
 
-### visualizer.py
+See: [gui/README.md](gui/README.md)
 
-Provides schedule interpretation and visualization support.
+The GUI documentation covers interface organization, component responsibilities, interaction workflows, and presentation behavior.
 
-Responsibilities include:
+## 7. Implementation Status
 
-* Calendar schedule interpretation
-* Monotonic schedule interpretation
-* Visualization support
+Systemd integration is under active development.
 
----
+### Established Functionality
+* Service and timer discovery
+* Unit configuration loading and parsing
+* Structured Systemd models
+* Calendar and monotonic schedule interpretation
+* Schedule visualization
+* Service and timer editor interfaces
+* Unit directive editing controls
 
-## 6. GUI Components
+### Development Focus
 
-### systemd_tasks_window.py
+Current development emphasizes:
+* Completing configuration editing workflows
+* Expanding configuration validation
+* Preserving existing unit configuration and metadata
+* Connecting editor state to structured models
+* Implementing configuration persistence
+* Supporting installation and management of systemd units
 
-Provides Systemd task presentation and interaction workflows.
+### Future Development
 
-### visualizer_widget.py
+Planned enhancements include:
+* System-level service and timer management
+* Scope-dependent configuration controls
+* Remote systemd management
+* Additional service and timer lifecycle operations
 
-Provides graphical visualization of Systemd schedules.
+Implementation status should be updated as capabilities are completed and validated.
 
-### monotonic_visualizer_widget.py
+## 8. Documentation
 
-Provides visualization support for monotonic timer schedules.
+Detailed technical documentation is organized by subsystem responsibility.
 
----
+This README serves as the primary navigation entry point for the Systemd package.
 
-## 7. Data Models
+### 8.1 Navigation
+| Location | Description |
+| *--- | *--- |
+| docs/ | Systemd architecture, models, processing, and implementation details |
+| [gui/README.md](gui/README.md) |	GUI subsystem overview and documentation index |
+| gui/docs/ | Detailed GUI component documentation |
+| [TaskScheduler README.md](../../README.md) | Parent TaskScheduler documentation |
 
-The primary scheduler representation is:
+### 8.2 Related Documents
 
-```python
-SystemdTask
-```
+The following subjects are maintained within the Systemd documentation hierarchy:
 
-A SystemdTask is composed of:
-
-```text
-SystemdTask
-├── SystemdTimerUnit
-├── SystemdServiceUnit
-└── SystemdScheduleDescriptor
-```
-
-### ParsedUnitSection
-
-Represents a parsed Systemd configuration section.
-
-Responsibilities include:
-
-* Key/value entries
-* Section comments
-* Inline comments
-
-### ParsedUnitFile
-
-Represents a parsed Systemd unit file structure.
-
-Responsibilities include:
-
-* Section storage
-* File-level comments
-* Configuration organization
-
-### SystemdServiceUnit
-
-Represents a Systemd service unit.
-
-Responsibilities include:
-
-* Service description
-* Execution command storage
-* Working directory information
-* Environment definitions
-* User and group information
-
-### SystemdTimerUnit
-
-Represents a Systemd timer unit.
-
-Responsibilities include:
-
-* Timer schedules
-* Next execution information
-* Previous execution information
-* Timer associations
-* Persistence settings
-
-### SystemdScheduleDescriptor
-
-Represents interpreted schedule information.
-
-Responsibilities include:
-
-* Calendar schedules
-* Monotonic schedules
-* Accuracy settings
-* Randomization settings
-* Persistence settings
-* Schedule metadata
-
-### SystemdTask
-
-Represents a complete scheduled Systemd task.
-
-Simplified accessors include:
-
-```python
-task.name
-task.calendar
-task.command
-task.enabled
-task.active
-```
-
-SystemdTask serves a role similar to CronEntry within the cron subsystem.
-
----
-
-## 8. Architectural Boundaries
-
-The systemd package is responsible for:
-
-* Reading Systemd configuration
-* Parsing unit files
-* Building scheduler models
-* Interpreting schedules
-* Visualizing schedules
-
-The systemd package is not responsible for:
-
-* Main window orchestration
-* Application navigation
-* User management
-* Session management
-* Scheduler persistence
-
-Those responsibilities belong to higher application layers.
-
----
-
-## 9. Architectural Invariants
-
-### Strongly Typed Models
-
-Systemd configuration should be represented by strongly typed models rather than ad-hoc dictionaries whenever practical.
-
-### Separation of Concerns
-
-Discovery, loading, parsing, visualization, and presentation remain separate responsibilities.
-
-### Scheduler Independence
-
-Systemd functionality remains isolated from cron functionality.
-
-### Model Reuse
-
-SystemdTask shall serve as the primary scheduler representation used outside the subsystem.
-
-### View Separation
-
-User interface components consume models but do not perform Systemd discovery or parsing operations.
-
----
-
-## 10. Implementation Notes
-
-The Systemd subsystem is evolving toward a model-driven architecture centered around:
-
-```python
-SystemdTask
-```
-
-Supporting models include:
-
-* ParsedUnitSection
-* ParsedUnitFile
-* SystemdServiceUnit
-* SystemdTimerUnit
-* SystemdScheduleDescriptor
-
-Future enhancements should prioritize reuse of strongly typed models rather than introducing parallel dictionary-based representations.
-
----
-
-## 11. Documentation
-
-### 11.1 Navigation
-
-* [Root README.md](../README.md)
-
-### 11.2 Related Documents
-
-* [views/docs/BaseSchedulerView.md](../views/docs/BaseSchedulerView.md)
-* [views/docs/CronView.md](../views/docs/CronView.md)
-* [views/docs/SystemdView.md](../views/docs/SystemdView.md)
-* [logic/README.md](../logic/README.md)
-* [models/README.md](../models/README.md)
+### Core Systemd Documentation
+* Architecture and component responsibilities
+* Discovery and unit loading
+* Configuration parsing
+* Data models
+* Schedule conversion
+* Directive policies
+* Architectural boundaries and invariants
+
+### GUI Documentation
+* Systemd editor architecture
+* Service editor components
+* Timer editor components
+* Configuration interaction workflows
+* Validation and user feedback
+* Schedule visualization
+
+Documentation should remain consistent with the implemented architecture and distinguish completed functionality from planned capabilities.
