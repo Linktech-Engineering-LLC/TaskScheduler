@@ -2,11 +2,14 @@
 # Copyright (c) 2026 Leon McClatchey, Linktech Engineering LLC
 
 """
-Package: TaskScheduler
-Author: Leon McClatchey
-Company: Linktech Engineering LLC
-Created: 2026-12-08
-File: taskscheduler/ui/widgets/systemd_table.py
+ Package: TaskScheduler
+ Author: Leon McClatchey
+ Company: Linktech Engineering LLC
+ Created: 2026-12-30
+ Modified: 2026-12-30
+ File: TaskScheduler/systemd/systemd_table.py
+ Version: 1.0.0
+ Description: Description of this module
 """
 
 from PySide6.QtWidgets import QTableWidget, QTableWidgetItem

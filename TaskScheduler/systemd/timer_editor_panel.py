@@ -2,9 +2,14 @@
 # Copyright (c) 2026 Leon McClatchey, Linktech Engineering LLC
 
 """
-Package: TaskScheduler
-File: TaskScheduler/systemd/timer_editor_panel.py
-Description: Editor panel for systemd timer unit configuration.
+ Package: TaskScheduler
+ Author: Leon McClatchey
+ Company: Linktech Engineering LLC
+ Created: 2026-12-30
+ Modified: 2026-12-30
+ File: TaskScheduler/systemd/timer_editor_panel.py
+ Version: 1.0.0
+ Description: Editor panel for systemd timer unit configuration.
 """
 from collections.abc import Callable
 from dataclasses import replace
