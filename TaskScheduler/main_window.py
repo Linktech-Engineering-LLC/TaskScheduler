@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-24
+ Modified: 2026-12-31
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -37,7 +37,7 @@ from .environment import (
 )
 from .helpers import distro
 from .logic import CronManager, HostManager, SystemdManager, UserManager
-from .models import ExecutionScope
+from .models import ExecutionScope, Staging
 from .services import UserDiscoveryService
 from .ui.widgets import (
     DashboardWidget,
@@ -67,6 +67,8 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.active_host = ""
         self.systemd_dirty = False
         self.environment_dirty = False
+        # --- Unified scheduling state ---
+        self.staging = Staging()
 
         # --- Config ---
         self.config = config or {}
@@ -192,6 +194,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.systemd_view = SystemdView(
             config=self.config,
             logctx=self.logctx,
+            staging=self.staging,
         )
         self.stack.addWidget(
             self.systemd_view

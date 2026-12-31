@@ -6,12 +6,14 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2026-12-24
+ Modified: 2026-12-31
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
 """
 
+
+from uuid import uuid4
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -25,6 +27,12 @@ from PySide6.QtWidgets import (
 from ..cron import CronEntry, CronJobEditor, CronTableWidget
 from ..environment import EnvironmentTableWidget, EnvironmentVariable, EnvironmentVariableEditor
 from ..logic import SystemdManager
+from ..models import (
+    LoadedCollection,
+    StagedSchedule,
+    StageFlags,
+    Staging,
+)
 from ..systemd import (
     SystemdJobEditor,
     SystemdTableWidget,
@@ -44,6 +52,7 @@ class SystemdView(QWidget):
         self,
         config: dict | None = None,
         logctx: dict | None = None,
+        staging: Staging | None = None,
         parent=None,
     ):
         self.config = config or {}
@@ -61,6 +70,8 @@ class SystemdView(QWidget):
 
         super().__init__(parent)
         self.timespan_validator = None
+        self.staging = staging if staging is not None else Staging()
+        self.loaded_cron: LoadedCollection[CronEntry] = LoadedCollection()
         self.build_ui()
         self._wire_signals()
         self.populate(
@@ -376,13 +387,47 @@ class SystemdView(QWidget):
         systemd_history = self.systemd_mgr.get_systemd_archives(user)
         self.cron_actions.btn_history.setEnabled(cron_history)
         self.systemd_actions.btn_history.setEnabled(systemd_history)
-    def new_cron_job(self):
+    def new_cron_job(self) -> None:
+        """
+        Create and stage a new cron schedule.
+
+        No installed crontab is modified.
+        """
+
         dlg = CronJobEditor(self)
-        if dlg.exec():
-            entry = dlg.get_cron_entry()
-            self.cron_rows.append(entry)
-            self.set_dirty(True, "cron")
-            self.cron_table.populate(self.cron_rows)
+
+        if not dlg.exec():
+            return
+
+        entry = dlg.get_cron_entry()
+
+        valid, message = entry.validate()
+
+        if not valid:
+            QMessageBox.warning(
+                self,
+                "Invalid Cron Schedule",
+                message,
+            )
+            return
+
+        # Stage the proposed creation.
+        staged = StagedSchedule(
+            session_id=uuid4().hex,
+            original=None,
+            proposed=entry,
+            flags=StageFlags.CREATED | StageFlags.VALID,
+        )
+
+        self.staging.cron.tasks.append(staged)
+
+        # Update the displayed working collection.
+        self.cron_rows.append(entry)
+        self.cron_table.populate(self.cron_rows)
+
+        # Existing dirty-state UI until unified Actions arrives.
+        self.set_dirty(True, "cron")
+
         self.cron_view_selection()
     def edit_cron_job(self):
         row = self.cron_table.currentRow()
