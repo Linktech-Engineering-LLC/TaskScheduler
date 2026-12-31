@@ -139,12 +139,19 @@ class SystemdManager:
         archive: ArchiveEntry,
     ) -> list[str]:
         """
-        Load and parse a crontab archive.
+        Load a line-oriented crontab archive.
+
+        Structured archive content is not supported
+        by this method.
         """
 
-        lines = self.archive_manager.load_archive(
-            archive
-        )
+        lines = self.archive_manager.load_archive(archive)
+
+        if not isinstance(lines, list):
+            raise TypeError(
+                "Expected line-oriented archive content."
+            )
+
         return lines
     def validate_calendar(
         self,
