@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2026-12-31
+ Modified: 2027-01-01
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -603,6 +603,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         #
         self.cron_view.update_environment_buttons()
         self.cron_view.update_task_buttons()
+
     def run_selected_cron_job(self):
         if self.sender() == self.cron_view.cron_panel:
             view = self.cron_view

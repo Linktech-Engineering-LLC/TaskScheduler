@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-29
- Modified: 2026-12-21
+ Modified: 2027-01-01
  File: taskscheduler/cron_entry.py
  Version: 1.0.0
  Description: Description of this module
@@ -32,6 +32,19 @@ class CronEntry:
 
     source: str = "user"
 
+    def is_duplicate(self, other: "CronEntry") -> bool:
+        """
+        Determine whether two Cron entries represent
+        the same scheduled command.
+
+        Enabled state, comments, and source are ignored.
+        """
+
+        return (
+            self.schedule_string() == other.schedule_string()
+            and self.command == other.command
+        )
+    
     def schedule_string(self) -> str:
         """
         Return only the schedule portion.

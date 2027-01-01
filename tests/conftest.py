@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-02
- Modified: 2026-12-02
+ Modified: 2027-01-01
  File: tests/conftest.py
  Version: 1.0.0
  Description: Description of this module
@@ -15,12 +15,24 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from PySide6.QtWidgets import QApplication
 
 from TaskScheduler.logic.cron_manager import (
     CronManager,
 )
 
 
+@pytest.fixture(scope="session")
+def qapp():
+    """
+    Provide one QApplication for GUI tests.
+    """
+    app = QApplication.instance()
+
+    if app is None:
+        app = QApplication([])
+
+    yield app
 @pytest.fixture
 def cron_config(tmp_path):
     return {

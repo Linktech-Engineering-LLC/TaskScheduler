@@ -6,11 +6,12 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2026-11-22
+ Modified: 2027-01-01
  File: TaskScheduler/ui/widgets/environment_editor.py
  Version: 1.0.0
  Description: Environment Variable Editor
 """
+import re
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -126,8 +127,15 @@ class EnvironmentVariableEditor(QDialog):
         )
 
     def validate_variable(self) -> bool:
+        """
+        Validate the environment variable before accepting.
+
+        Checks name syntax and duplicate names.
+        """
+
         name = self.name_edit.text().strip()
 
+        # Name is required.
         if not name:
             QMessageBox.warning(
                 self,
@@ -137,21 +145,23 @@ class EnvironmentVariableEditor(QDialog):
             self.name_edit.setFocus()
             return False
 
-        if "=" in name:
+        # Validate environment variable naming rules.
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             QMessageBox.warning(
                 self,
                 "Validation Error",
-                "Variable name cannot contain '='.",
+                (
+                    "Variable names must begin with a letter or underscore "
+                    "and contain only letters, numbers, and underscores."
+                ),
             )
             self.name_edit.setFocus()
             return False
 
-        #
-        # Duplicate detection
-        #
+        # Duplicate detection (case-sensitive).
         for variable in self.existing_variables:
             if (
-                variable.name.upper() == name.upper()
+                variable.name == name
                 and variable.name != self.original_name
             ):
                 QMessageBox.warning(
