@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-31
- Modified: 2026-12-31
+ Modified: 2027-01-02
  File: TaskScheduler/models/stage.py
  Version: 1.0.0
  Description: Maintains pending cron and systemd schedule states.
@@ -17,9 +17,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import IntFlag, auto
 from typing import TYPE_CHECKING, Generic, TypeVar
+from uuid import uuid4
 
 CronT = TypeVar("CronT")
 SystemdT = TypeVar("SystemdT")
@@ -83,26 +84,26 @@ def _validate_entry(
             "Exactly one validity flag is required"
         )
 
-    if change == StageFlags.CREATED:
-        if original is not None or proposed is None:
-            raise ValueError(
-                "Created schedules require a proposed state "
-                "and no original state"
-            )
+    match change:
+        case StageFlags.CREATED:
+            if original is not None or proposed is None:
+                raise ValueError(
+                    "Created schedules require a proposed state "
+                    "and no original state"
+                )
 
-    elif change == StageFlags.MODIFIED:
-        if original is None or proposed is None:
-            raise ValueError(
-                "Modified schedules require both states"
-            )
+        case StageFlags.MODIFIED:
+            if original is None or proposed is None:
+                raise ValueError(
+                    "Modified schedules require both states"
+                )
 
-    elif change == StageFlags.DELETED:
-        if original is None or proposed is not None:
-            raise ValueError(
-                "Deleted schedules require an original state "
-                "and no proposed state"
-            )
-
+        case StageFlags.DELETED:
+            if original is None or proposed is not None:
+                raise ValueError(
+                    "Deleted schedules require an original state "
+                    "and no proposed state"
+                )
 @dataclass
 class CronStaging:
     """
@@ -147,6 +148,196 @@ class CronStaging:
 
         self.tasks.clear()
         self.environment.clear()
+    def stage_task_change(
+        self,
+        *,
+        original: CronEntry | None,
+        proposed: CronEntry | None,
+        session_id: str | None = None,
+        valid: bool = True,
+    ) -> str:
+        """
+        Stage a Cron schedule change.
+
+        Generate a session ID for new schedules.
+        Preserve the original installed state.
+        Remove changes that return to their original state.
+
+        No installed crontab is modified.
+        """
+
+        # Generate an identity only for a new schedule.
+        if session_id is None:
+            if original is not None:
+                raise ValueError(
+                    "Existing schedules require a session_id"
+                )
+
+            if proposed is None:
+                raise ValueError(
+                    "New schedules require a proposed state"
+                )
+
+            session_id = uuid4().hex
+
+        # Locate an existing staged change.
+        staged_index = next(
+            (
+                index
+                for index, staged in enumerate(self.tasks)
+                if staged.session_id == session_id
+            ),
+            None,
+        )
+
+        # Preserve the original installed state.
+        if staged_index is not None:
+            original = self.tasks[staged_index].original
+
+        # A reverted change requires no staging.
+        if original == proposed:
+            if staged_index is not None:
+                del self.tasks[staged_index]
+
+            return session_id
+
+        # Determine the change type.
+        if original is None:
+            if proposed is None:
+                return session_id
+
+            change = StageFlags.CREATED
+
+        elif proposed is None:
+            change = StageFlags.DELETED
+
+        else:
+            change = StageFlags.MODIFIED
+
+        validity = (
+            StageFlags.VALID
+            if valid
+            else StageFlags.INVALID
+        )
+
+        # Construct the new staged state.
+        staged = StagedSchedule(
+            session_id=session_id,
+            original=(
+                replace(original)
+                if original is not None
+                else None
+            ),
+            proposed=(
+                replace(proposed)
+                if proposed is not None
+                else None
+            ),
+            flags=change | validity,
+        )
+
+        # Insert or replace the staged entry.
+        if staged_index is None:
+            self.tasks.append(staged)
+        else:
+            self.tasks[staged_index] = staged
+
+        return session_id
+    def stage_environment_change(
+        self,
+        *,
+        original: EnvironmentVariable | None,
+        proposed: EnvironmentVariable | None,
+        session_id: str | None = None,
+        valid: bool = True,
+    ) -> str:
+        """
+        Stage a Cron environment variable change.
+
+        Generate a session ID for new variables.
+        Preserve the original installed state.
+        Remove changes that return to their original state.
+
+        No installed crontab is modified.
+        """
+
+        # Generate an identity only for a new variable.
+        if session_id is None:
+            if original is not None:
+                raise ValueError(
+                    "Existing variables require a session_id"
+                )
+
+            if proposed is None:
+                raise ValueError(
+                    "New variables require a proposed state"
+                )
+
+            session_id = uuid4().hex
+
+        # Find an existing staged change.
+        staged_index = next(
+            (
+                index
+                for index, staged in enumerate(self.environment)
+                if staged.session_id == session_id
+            ),
+            None,
+        )
+
+        # Preserve the original installed state.
+        if staged_index is not None:
+            original = self.environment[staged_index].original
+
+        # Remove changes that have been reverted.
+        if original == proposed:
+            if staged_index is not None:
+                del self.environment[staged_index]
+
+            return session_id
+
+        # Determine the change type.
+        if original is None:
+            if proposed is None:
+                return session_id
+
+            change = StageFlags.CREATED
+
+        elif proposed is None:
+            change = StageFlags.DELETED
+
+        else:
+            change = StageFlags.MODIFIED
+
+        validity = (
+            StageFlags.VALID
+            if valid
+            else StageFlags.INVALID
+        )
+
+        # Construct the staged entry.
+        staged = StagedSchedule(
+            session_id=session_id,
+            original=(
+                replace(original)
+                if original is not None
+                else None
+            ),
+            proposed=(
+                replace(proposed)
+                if proposed is not None
+                else None
+            ),
+            flags=change | validity,
+        )
+
+        # Insert or replace the staged entry.
+        if staged_index is None:
+            self.environment.append(staged)
+        else:
+            self.environment[staged_index] = staged
+
+        return session_id
 @dataclass
 class SystemdStaging:
     """

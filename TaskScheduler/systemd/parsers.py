@@ -6,7 +6,7 @@ Package: TaskScheduler
 Author: Leon McClatchey
 Company: Linktech Engineering LLC
 Created: 2026-10-01
- Modified: 2026-12-19
+ Modified: 2027-01-02
 File: taskscheduler/systemd/parsers.py
 Version: 1.0.0
 Description: Systemd timer metadata and calendar expression parsing.
@@ -54,7 +54,7 @@ def get_timer_runtime_metadata(
 
     cmd += "list-timers --all --no-pager --plain"
 
-    out, code, err = (
+    out, _code, _err = (
         local_command(cmd, logger=logger)
         if user or sudo_password is None
         else sudo_run(

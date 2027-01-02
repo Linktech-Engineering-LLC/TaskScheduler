@@ -6,14 +6,13 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-08
- Modified: 2027-01-01
+ Modified: 2027-01-02
  File: TaskScheduler/views/systemd_view.py
  Version: 1.0.0
  Description: Description of this module
 """
 
 from dataclasses import replace
-from uuid import uuid4
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -29,8 +28,6 @@ from ..environment import EnvironmentTableWidget, EnvironmentVariable, Environme
 from ..logic import SystemdManager
 from ..models import (
     LoadedCollection,
-    StagedSchedule,
-    StageFlags,
     Staging,
 )
 from ..systemd import (
@@ -104,10 +101,8 @@ class SystemdView(QWidget):
             title="Tasks",
             widget=self.cron_table,
         )
-        self.cron_actions = ActionPanel()
         splitter.addWidget(self.environment_panel)
         splitter.addWidget(self.cron_panel)
-        splitter.addWidget(self.cron_actions)
         con_layout = QVBoxLayout(con_group)
         con_layout.addWidget(splitter)
         self.systemd_table = SystemdTableWidget(
@@ -124,8 +119,8 @@ class SystemdView(QWidget):
             self.panel_splitter,
             1
         )
-        self.systemd_actions = ActionPanel()
-        self.main_layout.addWidget(self.systemd_actions)
+        self.action_panel = ActionPanel()
+        self.main_layout.addWidget(self.action_panel)
     def _clear_other_selections(
         self,
         active_table,
@@ -144,18 +139,33 @@ class SystemdView(QWidget):
                 table.clearFocus()
             finally:
                 table.blockSignals(previous)
-    def _resize_environment_table(self):
-        rows = self.environment_table.rowCount()
-        visible_rows = min(max(rows, 1), 5)
-        header_height = self.environment_table.horizontalHeader().height()
-        row_height = self.environment_table.verticalHeader().defaultSectionSize()
-        table_height = (
-            header_height +
-            (visible_rows * row_height) +
-            4
+    def _resize_table(
+        self,
+        table,
+        max_rows: int = 5,
+    ) -> None:
+        """
+        Size a table to its contents, up to max_rows.
+
+        Additional rows remain accessible through scrolling.
+        """
+
+        rows = table.rowCount()
+        visible_rows = min(max(rows, 1), max_rows)
+
+        header_height = table.horizontalHeader().height()
+        row_height = (
+            table.verticalHeader().defaultSectionSize()
         )
-        self.environment_table.setMinimumHeight(table_height)
-        self.environment_table.setMaximumHeight(table_height)
+
+        table_height = (
+            header_height
+            + visible_rows * row_height
+            + 4
+        )
+
+        table.setMinimumHeight(table_height)
+        table.setMaximumHeight(table_height)
 
     def _update_panel_selection(
         self,
@@ -203,7 +213,7 @@ class SystemdView(QWidget):
         table.populate(rows)
 
         if table is self.environment_table:
-            self._resize_environment_table()
+            self._resize_table(self.environment_table)
         self.set_dirty(True, "systemd" if table is self.systemd_table else "cron")
         self.clear_selections()
     def _selection_changed(self, active_table=None) -> None:
@@ -306,8 +316,9 @@ class SystemdView(QWidget):
         )
     def cron_view_selection(self) -> None:
         self.clear_selections()
-        self._resize_environment_table()
 
+        self._resize_table(self.environment_table)
+        self._resize_table(self.cron_table)
 
     def systemd_view_selection(self) -> None:
         self.clear_selections()
@@ -389,7 +400,8 @@ class SystemdView(QWidget):
             self.systemd_rows
         )
 
-        self._resize_environment_table()
+        self._resize_table(self.environment_table)
+        self._resize_table(self.cron_table)
         self.clear_selections()
 
     def set_dirty(
@@ -397,57 +409,83 @@ class SystemdView(QWidget):
         dirty: bool,
         domain: str,
     ) -> None:
+        """
+        Refresh GUI dirty-state indicators.
 
-        match domain:
-            case "cron":
-                self.cron_dirty = dirty
+        Staging is the authoritative source of pending changes.
+        """
 
-            case "systemd":
-                self.scheduler_dirty = dirty
+        if domain not in ("cron", "systemd"):
+            raise ValueError(
+                f"Unknown dirty-state domain: {domain}"
+            )
 
-            case _:
-                raise ValueError(
-                    f"Unknown dirty-state domain: {domain}"
-                )
+        # Compatibility while older callers still pass dirty.
+        self.cron_dirty = self.staging.cron.dirty
+        self.scheduler_dirty = self.staging.systemd.dirty
 
-        self.cron_actions.btn_save.setEnabled(
-            self.cron_dirty
-        )
-
-        self.systemd_actions.btn_save.setEnabled(
-            self.scheduler_dirty
-        )
+        # Installation remains disabled until the
+        # reviewed installation workflow is implemented.
+        self.action_panel.btn_save.setEnabled(False)
 
         self.dirtyChanged.emit(
-            self.cron_dirty or self.scheduler_dirty
+            self.staging.dirty
         )
     def clear_cron_dirty(self) -> None:
         self.set_dirty(False, "cron")
     def clear_systemd_dirty(self) -> None:
         self.set_dirty(False, "systemd")
-    def show_history(self, user: str):
+    def show_history(self, user: str) -> None:
         cron_history = self.systemd_mgr.get_cron_archives(user)
-        systemd_history = self.systemd_mgr.get_systemd_archives(user)
-        self.cron_actions.btn_history.setEnabled(cron_history)
-        self.systemd_actions.btn_history.setEnabled(systemd_history)
+        #systemd_history = self.systemd_mgr.get_systemd_archives(user)
+
+        self.action_panel.btn_history.setEnabled(
+            bool(cron_history)
+        )
     def find_duplicate_cron_entry(
         self,
         candidate: CronEntry,
+        exclude_row: int | None = None,
     ) -> CronEntry | None:
-        """
-        Return the conflicting Cron entry, if one exists.
-        """
-        for existing in self.cron_rows:
+        """Find a duplicate Cron entry, optionally excluding one row."""
+
+        for index, existing in enumerate(self.cron_rows):
+            if index == exclude_row:
+                continue
+
             if candidate.is_duplicate(existing):
                 return existing
 
         return None
-    def new_cron_job(self) -> None:
-        """
-        Create and stage a new cron schedule.
+    def refresh_cron_working_view(self) -> None:
+        """Refresh the Cron table and pending-change state."""
 
-        No installed crontab is modified.
-        """
+        self.cron_table.populate(self.cron_rows)
+
+        self.set_dirty(
+            self.staging.cron.dirty,
+            "cron",
+        )
+
+        self.cron_view_selection()
+    def show_duplicate_cron_warning(
+        self,
+        duplicate: CronEntry,
+    ) -> None:
+        """Display information about a conflicting Cron schedule."""
+
+        QMessageBox.warning(
+            self,
+            "Duplicate Cron Schedule",
+            (
+                "This schedule already exists:\n\n"
+                f"Schedule: {duplicate.schedule_string()}\n"
+                f"Command: {duplicate.command}\n"
+                f"Status: {'Enabled' if duplicate.enabled else 'Disabled'}"
+            ),
+        )
+    def new_cron_job(self) -> None:
+        """Create and stage a new Cron schedule."""
 
         dlg = CronJobEditor(self)
 
@@ -466,43 +504,23 @@ class SystemdView(QWidget):
             )
             return
 
-        # Check for duplicate schedules.
         duplicate = self.find_duplicate_cron_entry(entry)
 
         if duplicate is not None:
-            QMessageBox.warning(
-                self,
-                "Duplicate Cron Schedule",
-                (
-                    "This schedule already exists:\n\n"
-                    f"Schedule: {duplicate.schedule_string()}\n"
-                    f"Command: {duplicate.command}\n"
-                    f"Status: {'Enabled' if duplicate.enabled else 'Disabled'}"
-                ),
-            )
+            self.show_duplicate_cron_warning(duplicate)
             return
 
-        # Stage the proposed creation.
-        session_id = uuid4().hex
-
-        staged = StagedSchedule(
-            session_id=session_id,
+        session_id = self.staging.cron.stage_task_change(
             original=None,
-            proposed=replace(entry),
-            flags=StageFlags.CREATED | StageFlags.VALID,
+            proposed=entry,
         )
-
-        self.staging.cron.tasks.append(staged)
 
         self.cron_rows.append(replace(entry))
         self.cron_session_ids.append(session_id)
-        self.cron_table.populate(self.cron_rows)
-        # Existing dirty-state UI until unified Actions arrives.
-        self.set_dirty(True, "cron")
 
-        self.cron_view_selection()
+        self.refresh_cron_working_view()
     def edit_cron_job(self) -> None:
-        """Edit a Cron schedule and stage the resulting change."""
+        """Edit and stage an existing Cron schedule."""
 
         row = self.cron_table.selected_row()
 
@@ -520,7 +538,7 @@ class SystemdView(QWidget):
 
         proposed = dlg.get_cron_entry()
 
-        # Preserve the schedule's installation source.
+        # Preserve the installation source.
         proposed.source = current.source
 
         valid, message = proposed.validate()
@@ -533,102 +551,34 @@ class SystemdView(QWidget):
             )
             return
 
-        # Exclude the selected entry from duplicate detection.
-        duplicate = next(
-            (
-                existing
-                for index, existing in enumerate(self.cron_rows)
-                if index != row
-                and proposed.is_duplicate(existing)
-            ),
-            None,
+        duplicate = self.find_duplicate_cron_entry(
+            proposed,
+            exclude_row=row,
         )
 
         if duplicate is not None:
-            QMessageBox.warning(
-                self,
-                "Duplicate Cron Schedule",
-                (
-                    "This schedule already exists:\n\n"
-                    f"Schedule: {duplicate.schedule_string()}\n"
-                    f"Command: {duplicate.command}"
-                ),
-            )
+            self.show_duplicate_cron_warning(duplicate)
             return
 
-        staged_entries = self.staging.cron.tasks
+        loaded = self.loaded_cron.get(session_id)
 
-        # Find any existing staged change for this schedule.
-        staged_index = next(
-            (
-                index
-                for index, staged in enumerate(staged_entries)
-                if staged.session_id == session_id
-            ),
-            None,
+        original = (
+            loaded.schedule
+            if loaded is not None
+            else None
         )
 
-        if staged_index is not None:
-            previous = staged_entries[staged_index]
+        self.staging.cron.stage_task_change(
+            session_id=session_id,
+            original=original,
+            proposed=proposed,
+        )
 
-            if previous.original is None:
-                # Editing a newly created schedule.
-                staged_entries[staged_index] = StagedSchedule(
-                    session_id=session_id,
-                    original=None,
-                    proposed=replace(proposed),
-                    flags=StageFlags.CREATED | StageFlags.VALID,
-                )
-
-            elif proposed == previous.original:
-                # Modification has been completely undone.
-                del staged_entries[staged_index]
-
-            else:
-                staged_entries[staged_index] = StagedSchedule(
-                    session_id=session_id,
-                    original=previous.original,
-                    proposed=replace(proposed),
-                    flags=StageFlags.MODIFIED | StageFlags.VALID,
-                )
-
-        else:
-            # First modification of an existing loaded schedule.
-            loaded = self.loaded_cron.get(session_id)
-
-            if loaded is None:
-                raise RuntimeError(
-                    f"Cron schedule identity not found: {session_id}"
-                )
-
-            if proposed != loaded.schedule:
-                staged_entries.append(
-                    StagedSchedule(
-                        session_id=session_id,
-                        original=replace(loaded.schedule),
-                        proposed=replace(proposed),
-                        flags=StageFlags.MODIFIED | StageFlags.VALID,
-                    )
-                )
-
-        # Update the working collection.
         self.cron_rows[row] = replace(proposed)
 
-        self.cron_table.populate(self.cron_rows)
-
-        # Dirty state reflects actual pending Cron changes.
-        self.set_dirty(self.staging.cron.dirty, "cron")
-
-        self.cron_view_selection()
+        self.refresh_cron_working_view()
     def delete_cron_job(self) -> None:
-        """
-        Delete a Cron entry from the working collection.
-
-        Existing schedules are staged for deletion.
-        Newly created schedules are removed from staging.
-
-        No installed crontab is modified.
-        """
+        """Stage deletion of a Cron schedule."""
 
         row = self.cron_table.selected_row()
 
@@ -655,72 +605,26 @@ class SystemdView(QWidget):
         if reply != QMessageBox.StandardButton.Yes:
             return
 
-        staged_entries = self.staging.cron.tasks
+        loaded = self.loaded_cron.get(session_id)
 
-        # Find an existing staged change.
-        staged_index = next(
-            (
-                index
-                for index, staged in enumerate(staged_entries)
-                if staged.session_id == session_id
-            ),
-            None,
+        original = (
+            loaded.schedule
+            if loaded is not None
+            else None
         )
 
-        if staged_index is not None:
-            previous = staged_entries[staged_index]
+        self.staging.cron.stage_task_change(
+            session_id=session_id,
+            original=original,
+            proposed=None,
+        )
 
-            if previous.original is None:
-                # Created, then deleted before installation.
-                # Cancel the creation entirely.
-                del staged_entries[staged_index]
-
-            else:
-                # Previously modified existing schedule.
-                # Preserve the original installed state.
-                staged_entries[staged_index] = StagedSchedule(
-                    session_id=session_id,
-                    original=replace(previous.original),
-                    proposed=None,
-                    flags=StageFlags.DELETED | StageFlags.VALID,
-                )
-
-        else:
-            # First change to an existing loaded schedule.
-            loaded = self.loaded_cron.get(session_id)
-
-            if loaded is None:
-                raise RuntimeError(
-                    f"Cron schedule identity not found: {session_id}"
-                )
-
-            staged_entries.append(
-                StagedSchedule(
-                    session_id=session_id,
-                    original=replace(loaded.schedule),
-                    proposed=None,
-                    flags=StageFlags.DELETED | StageFlags.VALID,
-                )
-            )
-
-        # Remove the entry and its identity together.
         del self.cron_rows[row]
         del self.cron_session_ids[row]
 
-        # Refresh the displayed working collection.
-        self.cron_table.populate(self.cron_rows)
-
-        # Reflect actual pending changes.
-        self.set_dirty(self.staging.cron.dirty, "cron")
-
-        self.cron_view_selection()
+        self.refresh_cron_working_view()
     def toggle_cron_job(self) -> None:
-        """
-        Toggle a Cron entry's enabled state.
-
-        Changes are staged without modifying the
-        installed crontab.
-        """
+        """Toggle and stage a Cron schedule's enabled state."""
 
         row = self.cron_table.selected_row()
 
@@ -730,84 +634,60 @@ class SystemdView(QWidget):
         current = self.cron_rows[row]
         session_id = self.cron_session_ids[row]
 
-        # Never mutate the working or original entry directly.
         proposed = replace(
             current,
             enabled=not current.enabled,
         )
 
-        staged_entries = self.staging.cron.tasks
+        loaded = self.loaded_cron.get(session_id)
 
-        # Find any existing staged change.
-        staged_index = next(
-            (
-                index
-                for index, staged in enumerate(staged_entries)
-                if staged.session_id == session_id
-            ),
-            None,
+        original = (
+            loaded.schedule
+            if loaded is not None
+            else None
         )
 
-        if staged_index is not None:
-            previous = staged_entries[staged_index]
+        self.staging.cron.stage_task_change(
+            session_id=session_id,
+            original=original,
+            proposed=proposed,
+        )
 
-            if previous.original is None:
-                # Toggle a newly created schedule.
-                staged_entries[staged_index] = StagedSchedule(
-                    session_id=session_id,
-                    original=None,
-                    proposed=replace(proposed),
-                    flags=StageFlags.CREATED | StageFlags.VALID,
-                )
-
-            elif proposed == previous.original:
-                # Returned completely to the original state.
-                del staged_entries[staged_index]
-
-            else:
-                # Update an existing modification.
-                staged_entries[staged_index] = StagedSchedule(
-                    session_id=session_id,
-                    original=replace(previous.original),
-                    proposed=replace(proposed),
-                    flags=StageFlags.MODIFIED | StageFlags.VALID,
-                )
-
-        else:
-            # First modification of an existing schedule.
-            loaded = self.loaded_cron.get(session_id)
-
-            if loaded is None:
-                raise RuntimeError(
-                    f"Cron schedule identity not found: {session_id}"
-                )
-
-            staged_entries.append(
-                StagedSchedule(
-                    session_id=session_id,
-                    original=replace(loaded.schedule),
-                    proposed=replace(proposed),
-                    flags=StageFlags.MODIFIED | StageFlags.VALID,
-                )
-            )
-
-        # Update the working collection.
         self.cron_rows[row] = replace(proposed)
 
-        # Refresh the table.
-        self.cron_table.populate(self.cron_rows)
+        self.refresh_cron_working_view()
+    def get_original_environment(
+        self,
+        session_id: str,
+    ) -> EnvironmentVariable | None:
+        """
+        Return the original loaded environment variable.
 
-        # Dirty state reflects pending changes.
-        self.set_dirty(self.staging.cron.dirty, "cron")
+        Newly created variables have no original state.
+        """
+
+        loaded = self.loaded_environment.get(session_id)
+
+        return (
+            loaded.schedule
+            if loaded is not None
+            else None
+        )
+    def refresh_environment_working_view(self) -> None:
+        """Refresh environment display and Cron dirty state."""
+
+        self.environment_table.populate(
+            self.environment_rows
+        )
+
+        self.set_dirty(
+            self.staging.cron.dirty,
+            "cron",
+        )
 
         self.cron_view_selection()
-
     def new_env_job(self) -> None:
-        """
-        Create and stage a new Cron environment variable.
-
-        No installed crontab is modified.
-        """
+        """Create and stage a new Cron environment variable."""
 
         dlg = EnvironmentVariableEditor(
             existing_variables=self.environment_rows,
@@ -818,77 +698,126 @@ class SystemdView(QWidget):
             return
 
         variable = dlg.get_variable()
-        session_id = uuid4().hex
 
-        # Stage the proposed creation.
-        staged = StagedSchedule(
-            session_id=session_id,
+        session_id = self.staging.cron.stage_environment_change(
             original=None,
-            proposed=replace(variable),
-            flags=StageFlags.CREATED | StageFlags.VALID,
+            proposed=variable,
         )
 
-        self.staging.cron.environment.append(staged)
-
-        # Update the working collection and identity mapping.
         self.environment_rows.append(replace(variable))
         self.environment_session_ids.append(session_id)
-        # Refresh the environment table.
-        self.environment_table.populate(self.environment_rows)
-        self._resize_environment_table()
 
-        # Dirty state reflects all pending Cron changes.
-        self.set_dirty(self.staging.cron.dirty, "cron")
+        self.refresh_environment_working_view()
+    def edit_env_job(self) -> None:
+        """Edit and stage an environment variable."""
 
-        self.cron_view_selection()
+        row = self.environment_table.selected_row()
 
-    def edit_env_job(self):
-        variable = self.environment_table.selected_variable(
-            self.environment_rows
-        )
-        if variable is None:
+        if row < 0 or row >= len(self.environment_rows):
             return
+
+        current = self.environment_rows[row]
+        session_id = self.environment_session_ids[row]
+
         dlg = EnvironmentVariableEditor(
-            existing_variables=self.environment_rows,
+            existing_variables=[
+                variable
+                for index, variable in enumerate(self.environment_rows)
+                if index != row
+            ],
             parent=self,
         )
-        dlg.set_variable(variable)
-        if dlg.exec():
-            row = self.environment_table.selected_row()
-            self.environment_rows[row] = (
-                dlg.get_variable()
-            )
-            self.environment_table.populate(self.environment_rows)
-            self._resize_environment_table()
-            self.set_dirty(True, "cron")
-        self.cron_view_selection()
-    def delete_env_job(self):
+        dlg.set_variable(replace(current))
+
+        if not dlg.exec():
+            return
+
+        proposed = dlg.get_variable()
+
+        original = self.get_original_environment(
+            session_id
+        )
+
+        self.staging.cron.stage_environment_change(
+            session_id=session_id,
+            original=original,
+            proposed=proposed,
+        )
+
+        self.environment_rows[row] = replace(proposed)
+
+        self.refresh_environment_working_view()
+    def delete_env_job(self) -> None:
+        """Delete an environment variable through staging."""
+
         row = self.environment_table.selected_row()
-        if row < 0:
+
+        if row < 0 or row >= len(self.environment_rows):
             return
 
         entry = self.environment_rows[row]
+        session_id = self.environment_session_ids[row]
 
-        self._delete_entry(
-            table=self.environment_table,
-            rows=self.environment_rows,
-            title="Delete Environment Variable",
-            message=(
+        reply = QMessageBox.question(
+            self,
+            "Delete Environment Variable",
+            (
                 "Delete the selected environment variable?\n\n"
                 f"Name: {entry.name}\n"
                 f"Value: {entry.value}"
             ),
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
-    def toggle_env_job(self):
-        variable = self.environment_table.selected_variable(
-            self.environment_rows
-        )
-        if variable is None:
+
+        if reply != QMessageBox.StandardButton.Yes:
             return
-        variable.enabled = not variable.enabled
-        self.environment_table.populate(self.environment_rows)
-        self.set_dirty(True, "cron")
-        self.cron_view_selection()
+
+        original = self.get_original_environment(
+            session_id
+        )
+
+        self.staging.cron.stage_environment_change(
+            session_id=session_id,
+            original=original,
+            proposed=None,
+        )
+
+        # Remove the working entry and its identity together.
+        del self.environment_rows[row]
+        del self.environment_session_ids[row]
+
+        self.refresh_environment_working_view()
+    def toggle_env_job(self) -> None:
+        """Toggle and stage an environment variable."""
+
+        row = self.environment_table.selected_row()
+
+        if row < 0 or row >= len(self.environment_rows):
+            return
+
+        current = self.environment_rows[row]
+        session_id = self.environment_session_ids[row]
+
+        proposed = replace(
+            current,
+            enabled=not current.enabled,
+        )
+
+        original = self.get_original_environment(
+            session_id
+        )
+
+        self.staging.cron.stage_environment_change(
+            session_id=session_id,
+            original=original,
+            proposed=proposed,
+        )
+
+        self.environment_rows[row] = replace(proposed)
+
+        self.refresh_environment_working_view()
     def delete_systemd_job(self):
         row = self.systemd_table.selected_row()
         if row < 0:
@@ -907,7 +836,6 @@ class SystemdView(QWidget):
         )
         
     def new_systemd_task(self):
-        sender = self.sender()
 
         # Existing code follows
         dlg = SystemdJobEditor(self)

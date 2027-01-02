@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-08
- Modified: 2026-12-08
+ Modified: 2027-01-02
  File: TaskScheduler/models/scheduler_caps.py
  Version: 1.0.0
  Description: Description of this module
@@ -14,7 +14,7 @@
 
 class SchedulerCapabilities:
     def __init__(self, env, distro, features):
-        family = env.get("family")
+        #family = env.get("family")
         scheduler = distro.get("scheduler")
 
         self.supports_cron = scheduler == "cron"

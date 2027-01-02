@@ -6,15 +6,19 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2027-01-01
- Modified: 2027-01-01
+ Modified: 2027-01-02
  File: tests/views/test_systemd_view_staging.py
  Version: 1.0.0
- Description: Description of this module
+Description: Tests Cron task and environment variable staging
+             through SystemdView, including creation, modification,
+             deletion, toggling, and change reversion.
 """
+
 from dataclasses import replace
 from unittest.mock import MagicMock
 
 import pytest
+from PySide6.QtWidgets import QMessageBox
 
 from TaskScheduler.cron import CronEntry
 from TaskScheduler.environment import (
@@ -239,5 +243,223 @@ def test_edit_environment_variable(view, monkeypatch):
     assert loaded is not None
     assert loaded.schedule == original
 
-    # The existing implementation marks Cron dirty.
+    # Verify the modification was staged.
+    assert len(view.staging.cron.environment) == 1
+
+    staged = view.staging.cron.environment[0]
+
+    assert staged.session_id == session_id
+    assert staged.change == StageFlags.MODIFIED
+    assert staged.original == original
+    assert staged.proposed == modified
+
+    assert view.staging.cron.dirty
+    assert view.cron_dirty
+def test_delete_environment_staging(view, monkeypatch):
+    original = EnvironmentVariable(
+        name="MAILTO",
+        value="root",
+        enabled=True,
+    )
+
+    view.populate(
+        cron_tasks=[],
+        environment_variables=[original],
+        systemd_timers=[],
+    )
+
+    session_id = view.environment_session_ids[0]
+
+    monkeypatch.setattr(
+        view.environment_table,
+        "selected_row",
+        lambda: 0,
+    )
+
+    monkeypatch.setattr(
+        "TaskScheduler.views.systemd_view.QMessageBox.question",
+        lambda *args, **kwargs: (
+            QMessageBox.StandardButton.Yes
+        ),
+    )
+
+    view.delete_env_job()
+
+    assert len(view.staging.cron.environment) == 1
+
+    staged = view.staging.cron.environment[0]
+
+    assert staged.session_id == session_id
+    assert staged.change == StageFlags.DELETED
+    assert staged.original == original
+    assert staged.proposed is None
+
+    assert view.environment_rows == []
+    assert view.environment_session_ids == []
+
+    assert view.staging.cron.dirty
+def test_toggle_environment_staging(view, monkeypatch):
+    original = EnvironmentVariable(
+        name="MAILTO",
+        value="root",
+        enabled=True,
+    )
+
+    view.populate(
+        cron_tasks=[],
+        environment_variables=[original],
+        systemd_timers=[],
+    )
+
+    monkeypatch.setattr(
+        view.environment_table,
+        "selected_row",
+        lambda: 0,
+    )
+
+    view.toggle_env_job()
+
+    assert len(view.staging.cron.environment) == 1
+
+    staged = view.staging.cron.environment[0]
+
+    assert staged.change == StageFlags.MODIFIED
+    assert staged.original.enabled is True
+    assert staged.proposed.enabled is False
+
+    assert view.environment_rows[0].enabled is False
+def test_toggle_environment_twice_clears_staging(
+    view,
+    monkeypatch,
+):
+    original = EnvironmentVariable(
+        name="MAILTO",
+        value="root",
+        enabled=True,
+    )
+
+    view.populate(
+        cron_tasks=[],
+        environment_variables=[original],
+        systemd_timers=[],
+    )
+
+    monkeypatch.setattr(
+        view.environment_table,
+        "selected_row",
+        lambda: 0,
+    )
+
+    view.toggle_env_job()
+    view.toggle_env_job()
+
+    assert view.staging.cron.environment == []
+    assert not view.staging.cron.dirty
+    assert not view.cron_dirty
+
+    assert view.environment_rows[0] == original
+def test_new_environment_deleted_before_install(
+    view,
+    monkeypatch,
+):
+    """Deleting a newly created variable cancels its staging."""
+
+    variable = EnvironmentVariable(
+        name="MAILTO",
+        value="root",
+        enabled=True,
+    )
+
+    monkeypatch.setattr(
+        EnvironmentVariableEditor,
+        "exec",
+        lambda self: True,
+    )
+
+    monkeypatch.setattr(
+        EnvironmentVariableEditor,
+        "get_variable",
+        lambda self: variable,
+    )
+
+    view.new_env_job()
+
+    assert len(view.staging.cron.environment) == 1
+
+    monkeypatch.setattr(
+        view.environment_table,
+        "selected_row",
+        lambda: 0,
+    )
+
+    monkeypatch.setattr(
+        "TaskScheduler.views.systemd_view.QMessageBox.question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
+    )
+
+    view.delete_env_job()
+
+    assert view.staging.cron.environment == []
+    assert view.environment_rows == []
+    assert view.environment_session_ids == []
+    assert not view.staging.cron.dirty
+    assert not view.cron_dirty
+def test_cron_dirty_with_task_and_environment_changes(
+    view,
+    monkeypatch,
+):
+    """
+    Cron remains dirty while either task or environment
+    changes are staged.
+    """
+
+    task = CronEntry(
+        minute="0",
+        hour="8",
+        dom="*",
+        month="*",
+        dow="*",
+        command="/usr/local/bin/backup",
+    )
+
+    variable = EnvironmentVariable(
+        name="MAILTO",
+        value="root",
+        enabled=True,
+    )
+
+    view.populate(
+        cron_tasks=[task],
+        environment_variables=[variable],
+        systemd_timers=[],
+    )
+
+    monkeypatch.setattr(
+        view.cron_table,
+        "selected_row",
+        lambda: 0,
+    )
+
+    monkeypatch.setattr(
+        view.environment_table,
+        "selected_row",
+        lambda: 0,
+    )
+
+    # Stage changes in both collections.
+    view.toggle_cron_job()
+    view.toggle_env_job()
+
+    assert len(view.staging.cron.tasks) == 1
+    assert len(view.staging.cron.environment) == 1
+    assert view.staging.cron.dirty
+
+    # Revert only the environment change.
+    view.toggle_env_job()
+
+    assert view.staging.cron.environment == []
+    assert len(view.staging.cron.tasks) == 1
+
+    # Cron must remain dirty because the task is modified.
+    assert view.staging.cron.dirty
     assert view.cron_dirty

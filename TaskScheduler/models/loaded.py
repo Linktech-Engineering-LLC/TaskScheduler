@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-31
- Modified: 2026-12-31
+ Modified: 2027-01-02
  File: TaskScheduler/models/loaded.py
  Version: 1.0.0
  Description: Description of this module
@@ -20,12 +20,10 @@ from uuid import uuid4
 
 ScheduleT = TypeVar("ScheduleT")
 
-
 @dataclass
 class LoadedSchedule(Generic[ScheduleT]):
     session_id: str
     schedule: ScheduleT
-
 
 @dataclass
 class LoadedCollection(Generic[ScheduleT]):

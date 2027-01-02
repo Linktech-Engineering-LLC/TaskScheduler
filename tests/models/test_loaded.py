@@ -197,10 +197,28 @@ def test_reordering_preserves_session_ids(
 def test_reload_replaces_entries(
     loaded_collection: LoadedCollection[str],
 ) -> None:
+    """Reloading replaces entries and generates new session IDs."""
+
     old_ids = {
         entry.session_id
         for entry in loaded_collection.entries
     }
+
+    loaded_collection.load(["replacement-a", "replacement-b"])
+
+    new_ids = {
+        entry.session_id
+        for entry in loaded_collection.entries
+    }
+
+    assert len(loaded_collection.entries) == 2
+
+    assert [
+        entry.schedule
+        for entry in loaded_collection.entries
+    ] == ["replacement-a", "replacement-b"]
+
+    assert old_ids.isdisjoint(new_ids)
 
 def test_loaded_schedule_fields() -> None:
     entry = LoadedSchedule(

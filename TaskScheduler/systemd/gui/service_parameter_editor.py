@@ -241,7 +241,7 @@ class ServiceParameterEditor(QWidget):
         self.value_stack.addWidget(self.value_edit)
         self.value_stack.addWidget(self.value_combo)
         self.value_stack.addWidget(self.btn_commands)
-        
+
         self.btn_add = QPushButton("Add")
 
         selection_row.addWidget(self.directive_combo, 3)
@@ -389,7 +389,7 @@ class ServiceParameterEditor(QWidget):
             )
 
         return value.copy()
-            
+
     # ------------------------------------------------------------
     # Value editor
     # ------------------------------------------------------------
@@ -432,7 +432,7 @@ class ServiceParameterEditor(QWidget):
 
         self.value_edit.clear()
         self._refresh_list()
-    
+
     def _update_value_editor(self) -> None:
         directive = self.directive_combo.currentData()
 
@@ -516,7 +516,7 @@ class ServiceParameterEditor(QWidget):
         if self.value_stack.currentWidget() is self.value_combo:
             return self.value_combo.currentText().strip()
 
-        return self.value_edit.text().strip()    
+        return self.value_edit.text().strip()
     # ------------------------------------------------------------
     # Validation
     # ------------------------------------------------------------
@@ -543,10 +543,10 @@ class ServiceParameterEditor(QWidget):
             return value.copy()
 
         if not isinstance(value, str):
-            raise ValueError(
+            raise ValueError( # noqa: TRY004
                 f"{directive} requires a single value."
             )
-            
+
         if not value:
             raise ValueError(
                 f"{directive} requires a value."
@@ -577,37 +577,40 @@ class ServiceParameterEditor(QWidget):
 
             return str(number)
 
-        if value_type == "memory":
-            if value.lower() != "infinity":
-                if not re.fullmatch(
-                    r"\d+(?:\.\d+)?[KMGTPE]?",
-                    value,
-                    re.IGNORECASE,
+        match value_type:
+            case "memory":
+                if (
+                    value.lower() != "infinity"
+                    and not re.fullmatch(
+                        r"\d+(?:\.\d+)?[KMGTPE]?",
+                        value,
+                        re.IGNORECASE,
+                    )
                 ):
                     raise ValueError(
                         f"Invalid memory size for {directive}.\n"
                         "Examples: 512M, 1G, infinity"
                     )
 
-        elif value_type == "choice":
-            choices = definition.get("choices", [])
+            case "choice":
+                choices = definition.get("choices", [])
 
-            if value not in choices:
-                raise ValueError(
-                    f"Invalid value for {directive}: {value}"
-                )
+                if value not in choices:
+                    raise ValueError(
+                        f"Invalid value for {directive}: {value}"
+                    )
 
-        elif value_type == "timespan":
-            if not re.fullmatch(
-                r"\d+(?:\.\d+)?"
-                r"(?:us|ms|s|sec|min|h|d|w)?",
-                value,
-                re.IGNORECASE,
-            ):
-                raise ValueError(
-                    f"Invalid time span for {directive}.\n"
-                    "Examples: 30s, 5min, 1h"
-                )
+            case "timespan":
+                if not re.fullmatch(
+                    r"\d+(?:\.\d+)?"
+                    r"(?:us|ms|s|sec|min|h|d|w)?",
+                    value,
+                    re.IGNORECASE,
+                ):
+                    raise ValueError(
+                        f"Invalid time span for {directive}.\n"
+                        "Examples: 30s, 5min, 1h"
+                    )
 
         return value
 
@@ -767,7 +770,7 @@ class ServiceParameterEditor(QWidget):
             for line in editor.toPlainText().splitlines()
             if line.strip()
         ]
-        
+
     def _edit_parameter(self) -> None:
         item = self.parameter_list.currentItem()
 
@@ -818,7 +821,7 @@ class ServiceParameterEditor(QWidget):
                 self.value_edit.selectAll()
 
         self.btn_add.setText("Update")
-                        
+
     # ------------------------------------------------------------
     # Remove
     # ------------------------------------------------------------
@@ -880,7 +883,7 @@ class ServiceParameterEditor(QWidget):
             self.parameter_list.addItem(item)
 
         self._update_buttons()
-        
+
     def _update_buttons(self) -> None:
         selected = (
             self.parameter_list.currentItem()

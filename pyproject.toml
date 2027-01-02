@@ -40,6 +40,7 @@ ignore = [
     "BLE001",
     "SIM103",
     "N999",
+    "UP046",  # Preserve existing Generic[T] declarations
 ]
 [tool.mypy]
 python_version = "3.12"

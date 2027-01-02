@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-11-22
- Modified: 2027-01-01
+ Modified: 2027-01-02
  File: TaskScheduler/ui/widgets/environment_editor.py
  Version: 1.0.0
  Description: Environment Variable Editor
@@ -41,7 +41,6 @@ class EnvironmentVariableEditor(QDialog):
         self.resize(600, 220)
 
         self.variable = None
-        self.original_name = ""
         self.existing_variables = existing_variables or []
         main = QVBoxLayout(self)
 
@@ -107,13 +106,11 @@ class EnvironmentVariableEditor(QDialog):
     def set_variable(self, variable: EnvironmentVariable):
         self.variable = variable
 
-        self.original_name = variable.name
-
         self.name_edit.setText(variable.name)
         self.value_edit.setText(variable.value)
         self.comment_edit.setText(variable.comment)
         self.enable_box.setChecked(variable.enabled)
-    
+
     def get_variable(self) -> EnvironmentVariable:
         """
         Return EnvironmentVariable from editor contents.
@@ -160,10 +157,7 @@ class EnvironmentVariableEditor(QDialog):
 
         # Duplicate detection (case-sensitive).
         for variable in self.existing_variables:
-            if (
-                variable.name == name
-                and variable.name != self.original_name
-            ):
+            if variable.name == name:
                 QMessageBox.warning(
                     self,
                     "Validation Error",

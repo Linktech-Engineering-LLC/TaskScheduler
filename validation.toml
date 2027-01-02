@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2027 Leon McClatchey, Linktech Engineering LLC
+#
+# TaskScheduler Validation Configuration
+# Used by PythonTools.test.runner
+
+
+[project]
+name = "TaskScheduler"
+
+[runner]
+fail_fast = false
+verbose = false
+ruff_stats = true
+log_dir = "logs/validation"
+keep_reports = 25
+
+[checks.ruff]
+enabled = true
+targets = ["TaskScheduler", "tests"]
+args = ["check"]
+
+[checks.mypy]
+enabled = true
+targets = ["TaskScheduler"]
+args = []
+
+[checks.pytest]
+enabled = true
+targets = ["tests"]
+args = ["-q"]

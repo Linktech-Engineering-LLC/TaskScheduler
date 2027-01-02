@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-12-12
- Modified: 2026-12-12
+ Modified: 2027-01-02
  File: tests/logic/test_distro_resolution.py
  Version: 1.0.0
  Description: Description of this module
@@ -41,7 +41,7 @@ def test_resolve_distro_id_like_match():
         }
     }
 
-    distro_key, distro = resolve_distro(
+    distro_key, _distro = resolve_distro(
         family="linux",
         flavor_id="opensuse-tumbleweed",
         id_like="suse opensuse",
@@ -57,7 +57,7 @@ def test_resolve_distro_default_fallback():
         }
     }
 
-    distro_key, distro = resolve_distro(
+    distro_key, _distro = resolve_distro(
         family="linux",
         flavor_id="mystery-linux",
         id_like="unknown",

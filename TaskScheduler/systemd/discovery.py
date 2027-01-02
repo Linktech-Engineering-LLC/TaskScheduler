@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-01
- Modified: 2026-12-19
+ Modified: 2027-01-02
  File: taskscheduler/systemd/discovery.py
  Version: 1.0.0
  Description: Description of this module
@@ -26,7 +26,7 @@ def list_systemd_timers(
         cmd += "--user "
     cmd += "list-timers --all --no-pager --plain"
 
-    out, code, err = run_systemd(cmd, user, sudo_password, logger)
+    out, _code, _err = run_systemd(cmd, user, sudo_password, logger)
     timers: list[str] = []
     for line in out.splitlines():
         for part in line.split():

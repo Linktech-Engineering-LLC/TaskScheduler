@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-05-16
- Modified: 2027-01-01
+ Modified: 2027-01-02
  File: taskscheduler/ui/main_window.py
  Version: 1.0.1
  Description: Main Window Orchestrator (Cleaned)
@@ -66,7 +66,6 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.remote_mode = False
         self.active_host = ""
         self.systemd_dirty = False
-        self.environment_dirty = False
         # --- Unified scheduling state ---
         self.staging = Staging()
 
@@ -89,13 +88,13 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # --- Managers ---
         self.cron_manager = CronManager(
-            config=self.config, 
+            config=self.config,
             logctx=self.logctx
         )
         self.host_manager = HostManager()
         self.user_manager = UserManager()
         self.systemd_manager = SystemdManager(
-            config=self.config, 
+            config=self.config,
             logctx=self.logctx
         )
 
@@ -264,24 +263,27 @@ class MainWindow(QMainWindow, QtLoggerMixin):
 
         # Tasks
         self.cron_view.reloadRequested.connect(self.load_cron)
-        self.cron_view.saveRequested.connect(self.save_cron_jobs)
+        #self.cron_view.saveRequested.connect(self.save_cron_jobs)
         self.cron_view.cron_panel.runRequested.connect(self.run_selected_cron_job)
         self.cron_view.historyRequested.connect(
             self.load_cron_history
         )
         self.systemd_view.cron_panel.runRequested.connect(self.run_selected_cron_job)
-        self.systemd_view.cron_actions.historyRequested.connect(self.load_cron_history)
-        self.systemd_view.cron_actions.saveRequested.connect(self.save_cron_jobs)
-        self.systemd_view.systemd_actions.reloadRequested.connect(self.load_systemd)
-        self.systemd_view.cron_actions.reloadRequested.connect(self.load_systemd)
+        self.systemd_view.action_panel.reloadRequested.connect(
+            self.reload_schedules
+        )
+        #self.systemd_view.action_panel.saveRequested.connect(self.save_cron_jobs)
+        self.systemd_view.action_panel.historyRequested.connect(
+            self.load_cron_history
+        )
         self.systemd_view.validationRequested.connect(
             self.validate_systemd_calendar
         )
-        
+
         self.systemd_view.timespan_validator = (
             self.validate_systemd_timespan
         )
-        
+
         self.act_view_systemd.triggered.connect(lambda: self.show_view("systemd"))
         self.act_view_cron.triggered.connect(lambda: self.show_view("cron"))
 
@@ -318,10 +320,15 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 self.stack.setCurrentIndex(
                     self.VIEW_SYSTEMD
                 )
-                self.load_systemd()
+
+                if not self.staging.dirty:
+                    self.load_systemd()
+
                 self.active_editor = "systemd"
-                self.systemd_view.show_history(self.active_scope.user)
-    
+                self.systemd_view.show_history(
+                    self.active_scope.user
+                )
+
             case "cron":
                 self.load_cron()
 
@@ -349,7 +356,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             variables=self.environment_rows,
         )
         self.update_cron_previous_button()
-        
+
         self.cron_view_selection()
         self.stack.setCurrentIndex(self.VIEW_CRON)
         self.active_editor = "cron"
@@ -409,7 +416,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         self.statusBar().showMessage(
             f"Loaded archive: {archive.filename}"
         )
-                
+
     # ============================================================
     # Dashboard Refresh
     # ============================================================
@@ -437,7 +444,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
     def on_user_changed(self, user: str):
         self.active_scope.user = user
         self.active_scope.needs_sudo = ( user != getpass.getuser())
-        
+
         if self.active_view == "cron" and self.active_scope.scope == "user":
             self.load_cron()
         elif self.active_view == "dashboard":
@@ -484,10 +491,25 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             self.cron_view.set_dirty(False)
 
         self.statusBar().showMessage(message)
-    
+
     # ============================================================
     # Systemd CRUD (stubs)
     # ============================================================
+    def reload_schedules(self) -> None:
+        """Reload schedules only when no changes are staged."""
+
+        if self.staging.dirty:
+            QMessageBox.warning(
+                self,
+                "Pending Changes",
+                (
+                    "There are pending schedule changes.\n\n"
+                    "Install or discard them before reloading."
+                ),
+            )
+            return
+
+        self.load_systemd()
     def load_systemd(self):
         scope = self.active_scope
 
@@ -524,7 +546,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
         )
         self.sidebar.btn_convert.setVisible(True)
         self.active_editor = "systemd"
-    
+
     def new_systemd_task(self):
         self.logger.info("new_systemd_task() placeholder")
 
@@ -584,7 +606,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             logctx=self.logctx,
         )
         self.active_scope.user = self.sidebar.user_selector.currentText() or self.active_scope.user
-    
+
     def cron_view_selection(self):
         #
         # Task selection
@@ -660,7 +682,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             success,
             message,
         )
-    
+
     def validate_systemd_timespan(
         self,
         value: str,
@@ -672,7 +694,7 @@ class MainWindow(QMainWindow, QtLoggerMixin):
             self.active_session,
             value,
         )
-    
+
     def _check_event_loop(self):
         now = time.monotonic()
 
@@ -684,4 +706,3 @@ class MainWindow(QMainWindow, QtLoggerMixin):
                 f"DEBUG: Qt event loop delayed "
                 f"{elapsed:.3f} seconds"
             )
-                

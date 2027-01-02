@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-25
- Modified: 2026-11-17
+ Modified: 2027-01-02
  File: timerdeck/logic/host_manager.py
  Version: 1.0.0
  Description: Description of this module
@@ -85,9 +85,7 @@ class HostManager:
                 continue
 
             if line.lower().startswith("host "):
-                parts = line.split()[1:]
-                for p in parts:
-                    patterns.append(p)
+                patterns.extend(line.split()[1:])
 
         return patterns
 

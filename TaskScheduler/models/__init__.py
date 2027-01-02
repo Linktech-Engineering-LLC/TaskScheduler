@@ -6,7 +6,7 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-10-08
- Modified: 2026-12-31
+ Modified: 2027-01-02
  File: TaskScheduler/models/__init__.py
  Version: 1.0.0
  Description: Description of this module
@@ -17,7 +17,11 @@ from .loaded import LoadedCollection, LoadedSchedule
 from .schedule import DAYS, HOURS, MINUTES, MONTHS, PRESETS, WEEKDAYS, CronField, ScheduleSelection
 from .scheduler_caps import SchedulerCapabilities
 from .scopes import ExecutionScope
-from .stage import StagedSchedule, StageFlags, Staging
+from .stage import (
+    StagedSchedule,
+    StageFlags,
+    Staging,
+)
 
 __all__ = [
     "DAYS",
@@ -35,5 +39,5 @@ __all__ = [
     "SchedulerCapabilities",
     "StageFlags",
     "StagedSchedule",
-    "Staging"
+    "Staging",
 ]

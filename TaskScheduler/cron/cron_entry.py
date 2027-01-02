@@ -6,13 +6,16 @@
  Author: Leon McClatchey
  Company: Linktech Engineering LLC
  Created: 2026-09-29
- Modified: 2027-01-01
+ Modified: 2027-01-02
  File: taskscheduler/cron_entry.py
  Version: 1.0.0
  Description: Description of this module
 """
 
 from dataclasses import dataclass
+
+from ..environment import EnvironmentVariable
+from ..models import LoadedCollection
 
 
 @dataclass
@@ -142,3 +145,13 @@ class CronEntry:
             enabled=enabled,
         )
 
+@dataclass
+class LoadedCrontab:
+    raw_lines: list[str]
+    tasks: LoadedCollection[CronEntry]
+    environment: LoadedCollection[EnvironmentVariable]
+@dataclass
+class CronSource:
+    session_id: str
+    start_line: int
+    end_line: int
